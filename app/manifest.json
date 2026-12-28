@@ -1,0 +1,17 @@
+{
+  "name": "小豆芽 · 小学生补习",
+  "short_name": "小豆芽",
+  "description": "小学生补习课程与学习报告（V1 本地演示版）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#FCFAF2",
+  "background_color": "#FCFAF2",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

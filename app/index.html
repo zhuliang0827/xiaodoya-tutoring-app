@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#FCFAF2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>小豆芽 · 小学生补习</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="styles/tokens.css" />
+</head>
+<body>
+  <div class="rotate-gate" id="rotate-gate">
+    <svg width="104" height="104" viewBox="0 0 104 104" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="22" y="12" width="60" height="80" rx="6" fill="#FFFFFF" stroke="#000000" stroke-width="3"/>
+      <path d="M34 20H70" stroke="#000000" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 66C92 62 96 54 92 46C88 38 78 38 74 44C70 50 74 58 82 62" stroke="#FF90E8" stroke-width="4" stroke-linecap="round"/>
+      <path d="M86 56L92 46L80 44" stroke="#FF90E8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="t-display t-26">请竖屏使用</div>
+    <div class="t-meta">小豆芽 V1 已锁定竖屏，转回竖屏即可继续</div>
+  </div>
+
+  <div class="device" id="device">
+    <header class="status-bar">
+      <span id="clock">09:41</span>
+      <svg class="status-icons" viewBox="0 0 62 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M2 11V9 M5 11V7 M8 11V5 M11 11V3" stroke="#000000" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M17 5.5Q21 2 25 5.5 M19 8Q21 6.2 23 8" stroke="#000000" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="21" cy="10.5" r="1" fill="#000000"/>
+        <rect x="33" y="3" width="24" height="10" rx="2.5" stroke="#000000" stroke-width="1.5"/>
+        <rect x="35" y="5" width="16" height="6" rx="1" fill="#000000"/>
+        <path d="M59 6.5V9.5" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </header>
+
+    <main class="content" id="content" aria-live="polite"></main>
+
+    <nav class="tab-wrap" aria-label="主导航">
+      <div class="tab-pill" id="tab-pill"></div>
+    </nav>
+  </div>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true">
+    <div class="sheet col" id="sheet"></div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="data/mock.js"></script>
+  <script src="core.js"></script>
+  <script src="pages/home.js"></script>
+  <script src="pages/class.js"></script>
+  <script src="pages/report.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
