@@ -70,7 +70,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   position: relative;
   width: 100%;
   max-width: var(--max-width);
+  height: 100vh;
   height: 100dvh;
+  padding-top: var(--status-top, env(safe-area-inset-top, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -85,12 +88,12 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   overflow: hidden;
 }
 
-/* 状态栏 62px */
-.status-bar {
+/* 浏览器预览态状态栏 62px；真机由系统状态栏 + --status-top 接管 */
+.preview-status {
+  display: none;
   height: 62px;
   flex: 0 0 62px;
   padding: 0 24px;
-  display: flex;
   align-items: center;
   justify-content: space-between;
   font-family: var(--font-tab);
@@ -98,6 +101,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
+body.preview .preview-status { display: flex; }
 
 .status-icons { width: 62px; height: 14px; display: block; }
 
@@ -379,7 +383,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
   background: rgba(0, 0, 0, .38);
 }
 .overlay.open { display: flex; }
@@ -445,7 +449,14 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   .device { display: none; }
 }
 @media (min-width: 600px) and (pointer: fine) {
-  .device { height: auto; min-height: 100dvh; box-shadow: 12px 12px 0 rgba(0, 0, 0, .12); }
+  .device {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: 0;
+    padding-bottom: 0;
+    box-shadow: 12px 12px 0 rgba(0, 0, 0, .12);
+  }
   .content { overflow-y: visible; }
 }
 
