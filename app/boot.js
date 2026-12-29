@@ -15,7 +15,7 @@
     if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
       var ov = new URLSearchParams(location.search).get('upd');
       window.XDY_UPDATE_LOCAL_OVERRIDE = !!ov;
-      if (ov) window.XDY_UPDATE_BASES = [ov.charAt(ov.length - 1) === '/' ? ov : ov + '/'];
+      if (ov) window.XDY_UPDATE_BASES = ov.split(',').map(function (b) { return b.charAt(b.length - 1) === '/' ? b : b + '/'; });
     }
   } catch (e) {}
 
