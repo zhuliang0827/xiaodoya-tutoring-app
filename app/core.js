@@ -63,9 +63,12 @@
     },
     clear: function () {
       try {
-        Object.keys(localStorage).forEach(function (k) {
-          if (k.indexOf(PREFIX) === 0) localStorage.removeItem(k);
-        });
+        var del = [];
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf(PREFIX) === 0) del.push(k);
+        }
+        del.forEach(function (k) { localStorage.removeItem(k); });
       } catch (e) {}
     }
   };
@@ -178,18 +181,105 @@
     }
   };
 
-  var EMPTY_STATE = { topics: {}, wrong: {}, days: {}, checkin: { last: '', streak: 0 } };
+  /* ---------- 学习状态（带版本号与迁移） ---------- */
+  var STATE_VERSION = 3;
+  var EMPTY_STATE = { schemaVersion: STATE_VERSION, topics: {}, wrong: {}, days: {}, checkin: { last: '', streak: 0 } };
+  XDY.STATE_VERSION = STATE_VERSION;
+
+  function emptyState() { return JSON.parse(JSON.stringify(EMPTY_STATE)); }
+
+  // 返回 null=无法识别；{tooNew:true}=来自更高版本；否则返回规范化后的状态
+  function normalizeState(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var v = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1;
+    if (v > STATE_VERSION) return { tooNew: true, raw: raw, version: v };
+    // v1 → v3：字段名未变，只补齐缺失字段；后续版本升级在此按 v 逐级迁移
+    var s = raw;
+    s.topics = s.topics && typeof s.topics === 'object' ? s.topics : {};
+    s.wrong = s.wrong && typeof s.wrong === 'object' ? s.wrong : {};
+    s.days = s.days && typeof s.days === 'object' ? s.days : {};
+    if (!s.checkin || typeof s.checkin !== 'object') s.checkin = { last: '', streak: 0 };
+    if (typeof s.checkin.streak !== 'number') s.checkin.streak = 0;
+    if (typeof s.checkin.last !== 'string') s.checkin.last = '';
+    s.schemaVersion = STATE_VERSION;
+    return s;
+  }
+
   XDY.state = {
     get: function (childId) {
-      var s = XDY.store.get('state:' + childId, null);
-      if (!s || typeof s !== 'object') s = JSON.parse(JSON.stringify(EMPTY_STATE));
-      s.topics = s.topics || {};
-      s.wrong = s.wrong || {};
-      s.days = s.days || {};
-      s.checkin = s.checkin || { last: '', streak: 0 };
+      var raw = XDY.store.get('state:' + childId, null);
+      if (!raw) return emptyState();
+      var s = normalizeState(raw);
+      if (!s) return emptyState();
+      if (s.tooNew) {
+        // 来自更高版本 App 的数据：先备份原文，不静默覆盖
+        XDY.store.set('statebackup:' + childId, s.raw);
+        XDY.log('state_too_new', { childId: childId, version: s.version });
+        return emptyState();
+      }
       return s;
     },
-    save: function (childId, s) { XDY.store.set('state:' + childId, s); }
+    save: function (childId, s) {
+      if (s && typeof s === 'object') s.schemaVersion = STATE_VERSION;
+      XDY.store.set('state:' + childId, s);
+    }
+  };
+
+  /* ---------- 备份导出 / 导入 ---------- */
+  XDY.backup = {
+    build: function () {
+      var children = XDY.children.list();
+      var states = {};
+      children.forEach(function (c) { states[c.id] = XDY.state.get(c.id); });
+      return {
+        kind: 'xiaodoya-backup',
+        schemaVersion: STATE_VERSION,
+        appVersion: XDY.VERSION,
+        exportedAt: new Date().toISOString(),
+        children: children,
+        current: XDY.store.get('current', ''),
+        states: states
+      };
+    },
+    validate: function (obj) {
+      if (!obj || typeof obj !== 'object' || obj.kind !== 'xiaodoya-backup') throw new Error('不是小豆芽的备份数据');
+      if (!Array.isArray(obj.children) || !obj.children.length) throw new Error('备份里没有孩子档案');
+      if ((Number(obj.schemaVersion) || 1) > STATE_VERSION) throw new Error('备份来自更新版本的 App，请先升级');
+      var kids = obj.children.filter(function (c) {
+        return c && typeof c.id === 'string' && c.id && typeof c.name === 'string' && c.name;
+      });
+      if (!kids.length) throw new Error('备份里的孩子档案无效');
+      return {
+        children: kids.map(function (c) { return c.name; }),
+        exportedAt: obj.exportedAt || '',
+        schemaVersion: Number(obj.schemaVersion) || 1
+      };
+    },
+    apply: function (obj) {
+      XDY.backup.validate(obj);
+      var kids = obj.children.filter(function (c) {
+        return c && typeof c.id === 'string' && c.id && typeof c.name === 'string' && c.name;
+      }).map(function (c) {
+        return {
+          id: String(c.id),
+          name: String(c.name).slice(0, 8),
+          grade: Math.min(6, Math.max(1, Number(c.grade) || 1)),
+          semester: c.semester === '下' ? '下' : '上',
+          createdAt: c.createdAt || new Date().toISOString()
+        };
+      });
+      XDY.store.clear();
+      XDY.children.save(kids);
+      kids.forEach(function (c) {
+        var raw = obj.states && obj.states[c.id];
+        var n = raw ? normalizeState(JSON.parse(JSON.stringify(raw))) : null;
+        XDY.state.save(c.id, n && !n.tooNew ? n : emptyState());
+      });
+      var cur = obj.current && kids.some(function (c) { return c.id === obj.current; }) ? obj.current : kids[0].id;
+      XDY.children.setCurrent(cur);
+      XDY.log('backup_import', { children: kids.length });
+      return { children: kids.length };
+    }
   };
 
   /* ---------- 学习状态 ---------- */
@@ -437,6 +527,41 @@
     var ov = document.getElementById('overlay');
     if (ov) ov.classList.remove('open');
     XDY._sheetOpen = false;
+  };
+
+  /* 家长验证：修改档案 / 清除数据 / 恢复备份前的简单算术门 */
+  XDY.parentGate = function (reason, onPass) {
+    var a = 12 + Math.floor(Math.random() * 18);
+    var b = 3 + Math.floor(Math.random() * 7);
+    var c = 1 + Math.floor(Math.random() * 9);
+    var ans = a * b - c;
+    XDY.sheet({
+      title: '家长验证',
+      body: (reason || '请确认是家长在操作') + '：算一下下面这道题。',
+      html: "<div style='font-family:var(--font-num);font-size:28px;font-weight:700;text-align:center;padding:6px 0' aria-label='验证题'>" +
+        a + ' × ' + b + ' − ' + c + ' = ?</div>' +
+        "<input class='input' id='gate-ans' inputmode='numeric' autocomplete='off' placeholder='输入答案' />" +
+        "<div class='row' style='gap:8px'><button class='badge grow' style='min-height:46px' data-act='gate-cancel'>取消</button>" +
+        "<button class='badge soon grow' style='min-height:46px' data-act='gate-ok'>确认</button></div>",
+      onMount: function (box) {
+        var el = box.querySelector('#gate-ans');
+        if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') box.querySelector('[data-act="gate-ok"]').click(); });
+      },
+      onAction: function (act) {
+        if (act === 'gate-cancel') { XDY.closeSheet(); return; }
+        if (act !== 'gate-ok') return;
+        var el = document.getElementById('gate-ans');
+        var val = String(el ? el.value : '').replace(/\s+/g, '');
+        if (val === String(ans)) {
+          XDY.closeSheet();
+          XDY.log('parent_gate_pass', {});
+          onPass();
+        } else {
+          XDY.toast('答案不对，再算一次');
+          if (el) { el.value = ''; el.focus(); }
+        }
+      }
+    });
   };
 
   XDY.go = function (name, param) {
