@@ -24,6 +24,8 @@
     'data/curriculum/meta.js',
     'data/curriculum/topics.js',
     'data/curriculum/questions.js',
+    'data/sync/meta.js',
+    'data/sync/lessons.js',
     'core.js',
     'pages/onboarding.js',
     'pages/today.js',
@@ -33,6 +35,7 @@
     'pages/wrong.js',
     'pages/report.js',
     'pages/about.js',
+    'pages/lesson.js',
     'updater.js',
     'app.js'
   ];

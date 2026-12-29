@@ -119,6 +119,8 @@
   var META = window.XDY_META || { subjects: [], source: {}, stats: {} };
   var TOPICS = window.XDY_TOPICS || {};
   var QUESTIONS = window.XDY_QUESTIONS || {};
+  var SYNC_META = window.XDY_SYNC_META || null;
+  var SYNC_LESSONS = window.XDY_SYNC_LESSONS || {};
   var volumeIndex = {};
   var topicIndex = {}; // qid -> { q, topicId }
   META.subjects.forEach(function (s) {
@@ -129,6 +131,20 @@
   Object.keys(QUESTIONS).forEach(function (tid) {
     QUESTIONS[tid].forEach(function (q) { topicIndex[q.id] = { q: q, topicId: tid }; });
   });
+  Object.keys(SYNC_LESSONS).forEach(function (lid) {
+    var lesson = SYNC_LESSONS[lid];
+    (lesson.questions || []).forEach(function (q) { topicIndex[q.id] = { q: q, topicId: 'sync:' + lid, sync: lid }; });
+  });
+
+  function syncPseudoTopic(lessonId) {
+    var l = SYNC_LESSONS[lessonId];
+    if (!l) return null;
+    return {
+      id: 'sync:' + lessonId, subject: l.subject, name: l.title,
+      chapter: '课本同步练 · ' + (l.unitTitle || '') + (l.kind === 'exam' ? '（单元挑战）' : ''),
+      pseudo: true, lessonId: lessonId
+    };
+  }
 
   XDY.data = {
     meta: META,
@@ -147,7 +163,10 @@
       }
       return null;
     },
-    topic: function (id) { return TOPICS[id] || null; },
+    topic: function (id) {
+      if (typeof id === 'string' && id.indexOf('sync:') === 0) return syncPseudoTopic(id.slice(5));
+      return TOPICS[id] || null;
+    },
     questions: function (topicId) { return QUESTIONS[topicId] || []; },
     questionById: function (qid) { return topicIndex[qid] || null; },
     volumeTopics: function (vol) {
@@ -157,6 +176,13 @@
       });
       return out;
     }
+  };
+
+  XDY.sync = {
+    meta: SYNC_META,
+    stats: SYNC_META ? SYNC_META.stats : null,
+    lesson: function (id) { return SYNC_LESSONS[id] || null; },
+    volume: function (vid) { return SYNC_META && SYNC_META.volumes ? (SYNC_META.volumes[vid] || null) : null; }
   };
 
   /* ---------- 档案 ---------- */
@@ -473,8 +499,23 @@
     return Math.abs(pa.v - pb.v) < 1e-9;
   };
 
+  function normText(s) {
+    return String(s == null ? '' : s).trim().toLowerCase()
+      .replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/[。.]+$/, '');
+  }
   XDY.isCorrect = function (q, input) {
-    if (q.type === 'choice') return String(input) === String(q.answer);
+    var t = q.type;
+    if (t === 'choice' || t === 'true_false') return String(input) === String(q.answer);
+    if (t === 'text') return normText(input) === normText(q.answer);
+    if (t === 'matching') {
+      var norm = function (x) { return String(x || '').toUpperCase().replace(/\s+/g, '').replace(/，/g, ','); };
+      return norm(input) === norm(q.answer);
+    }
+    if (t === 'word_order') {
+      var a = String(input || '').split(',').map(function (x) { return x.trim(); }).join(',');
+      var b = String(q.answer || '').split(',').map(function (x) { return x.trim(); }).join(',');
+      return a === b;
+    }
     return XDY.numEqual(input, q.answer, q.accept || []);
   };
 
@@ -585,7 +626,7 @@
     var h = (location.hash || '').replace(/^#\/?/, '');
     var parts = h.split('/').filter(function (x) { return x !== ''; });
     var name = parts[0] || 'today';
-    var allowed = ['today', 'textbook', 'wrong', 'report', 'about', 'topic', 'practice', 'onboarding'];
+    var allowed = ['today', 'textbook', 'wrong', 'report', 'about', 'topic', 'practice', 'onboarding', 'lesson'];
     if (allowed.indexOf(name) < 0) name = 'today';
     // 无档案强制建档
     var kids = XDY.children.list();
@@ -644,7 +685,7 @@
     var state = child ? XDY.state.get(child.id) : null;
     var ctx = {
       child: child, state: state, children: XDY.children.list(),
-      meta: META, source: META.source, stats: META.stats,
+      meta: META, source: META.source, stats: META.stats, syncMeta: SYNC_META,
       name: XDY.view.name, params: XDY.view.params
     };
     if (child) {
@@ -714,7 +755,13 @@
   XDY.parentOf = function () {
     var n = XDY.view.name;
     if (n === 'topic') return XDY.view.prev === 'today' ? 'today' : 'textbook';
-    if (n === 'practice') return XDY.view.practice && XDY.view.practice.mode === 'review' ? 'wrong' : 'today';
+    if (n === 'practice') {
+      var pm = XDY.view.practice && XDY.view.practice.mode;
+      if (pm === 'review') return 'wrong';
+      if (pm === 'sync' && XDY.view.practice.lessonId) return 'lesson';
+      return 'today';
+    }
+    if (n === 'lesson') return 'textbook';
     if (n === 'about') return 'report';
     if (n === 'onboarding') return 'about';
     return null;
@@ -734,9 +781,13 @@
             if (act === 'stay') { XDY.closeSheet(); return; }
             if (act === 'exit') {
               XDY.closeSheet();
-              var mode = XDY.view.practice ? XDY.view.practice.mode : 'learn';
+              var p = XDY.view.practice || {};
+              var mode = p.mode || 'learn';
+              var lessonId = p.lessonId;
               XDY.view.practice = null;
-              XDY.go(mode === 'review' ? 'wrong' : 'today');
+              if (mode === 'review') XDY.go('wrong');
+              else if (mode === 'sync' && lessonId) XDY.go('lesson', lessonId);
+              else XDY.go('today');
             }
           }
         });

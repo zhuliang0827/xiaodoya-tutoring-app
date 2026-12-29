@@ -1,9 +1,19 @@
-/* V3 · 练习流（单选 / 数字填空 / 错题复习） */
+/* V3.1 · 练习流：选择 / 判断 / 数字 / 文字填空 / 连线 / 排序（含知识点练习、错题复习、课本同步练） */
 (function () {
   'use strict';
   window.Pages = window.Pages || {};
 
   var KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  var TYPE_LABEL = { choice: '选择题', true_false: '判断题', numeric: '填空题', text: '填空题', matching: '连线题', word_order: '排序题' };
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
 
   function answerText(q) {
     if (q.type === 'choice') {
@@ -11,7 +21,10 @@
       (q.choices || []).forEach(function (c) { if (c.key === q.answer) hit = c; });
       return hit ? q.answer + '. ' + (hit.text || '') : q.answer;
     }
-    return q.answer + (String(q.answer).indexOf(',') >= 0 ? '（用逗号隔开）' : '');
+    if (q.type === 'matching' || q.type === 'word_order') {
+      return String(q.answer || '').replace(/,/g, ' ');
+    }
+    return String(q.answer == null ? '' : q.answer);
   }
 
   function makeSession(ctx) {
@@ -20,8 +33,11 @@
     if (prev && prev.key === hashKey) return prev;
 
     var init = XDY.view.practiceInit || {};
+    var base = { key: hashKey, idx: 0, input: '', picked: null, correct: null, answers: [], match: {}, order: [] };
+    var pid = ctx.params.id;
     var session;
-    if (ctx.params.id === 'review') {
+
+    if (pid === 'review') {
       var list;
       if (init.qids && init.qids.length) {
         list = [];
@@ -29,40 +45,38 @@
           var ref = XDY.data.questionById(qid);
           if (!ref) return;
           var w = ctx.state.wrong[qid];
-          list.push({
-            q: ref.q, topicId: (w && w.topicId) || ref.topicId,
-            topicName: (XDY.data.topic((w && w.topicId) || ref.topicId) || {}).name || '', review: true
-          });
+          var tid = (w && w.topicId) || ref.topicId;
+          list.push({ q: ref.q, topicId: tid, topicName: (XDY.data.topic(tid) || {}).name || '', review: true });
         });
       } else {
         list = XDY.wrongList(ctx.child.id).slice(0, 3).map(function (w) {
           return { q: w.question, topicId: w.topicId, topicName: w.topic.name, review: true };
         });
       }
-      session = {
-        key: hashKey, mode: 'review', topicId: null, questions: list,
-        idx: 0, input: '', state: list.length ? 'answering' : 'empty',
-        picked: null, correct: null, answers: []
-      };
+      session = Object.assign(base, { mode: 'review', topicId: null, questions: list, state: list.length ? 'answering' : 'empty' });
+    } else if (pid && pid.indexOf('lesson:') === 0) {
+      var lid = pid.slice(7);
+      var lesson = XDY.sync ? XDY.sync.lesson(lid) : null;
+      var sq = lesson ? shuffle(lesson.questions || []).map(function (q) {
+        return { q: q, topicId: 'sync:' + lid, topicName: lesson.title, review: false, sync: true };
+      }) : [];
+      session = Object.assign(base, { mode: 'sync', lessonId: lid, subject: lesson ? lesson.subject : 'chinese', volumeId: lesson ? lesson.volumeId : null, topicId: 'sync:' + lid, questions: sq, state: sq.length ? 'answering' : 'empty' });
     } else {
-      var topicId = ctx.params.id;
+      var topicId = pid;
       var t = XDY.data.topic(topicId);
-      var qs = XDY.pickQuestions(topicId);
-      var arr = qs.map(function (q) {
+      var arr = XDY.pickQuestions(topicId).map(function (q) {
         return { q: q, topicId: topicId, topicName: t ? t.name : '', review: false };
       });
-      session = {
-        key: hashKey, mode: 'learn', topicId: topicId, questions: arr,
-        idx: 0, input: '', state: arr.length ? 'answering' : 'empty',
-        picked: null, correct: null, answers: []
-      };
+      session = Object.assign(base, { mode: 'learn', topicId: topicId, questions: arr, state: arr.length ? 'answering' : 'empty' });
     }
     XDY.view.practice = session;
     return session;
   }
 
   function frameTitle(session) {
-    return session.mode === 'review' ? '错题复习' : '练习';
+    if (session.mode === 'review') return '错题复习';
+    if (session.mode === 'sync') return '课本同步练';
+    return '练习';
   }
 
   function renderDots(session) {
@@ -121,14 +135,66 @@
     return h;
   }
 
+  function renderText(session, q) {
+    var checked = session.state === 'checked';
+    var h = "<input class='input' id='text-ans' type='text' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='在这里写下答案' value='" + XDY.esc(session.input) + "'" + (checked ? ' disabled' : '') + ' style="font-size:16px;text-align:center' + (checked ? (session.correct ? ';background:#D9F3EE' : ';background:#FFE1E7') : '') + '" />';
+    if (!checked) h += "<button class='cta' id='confirm-text' style='margin-top:4px'><span class='t-display'>确认答案</span></button>";
+    return h;
+  }
+
+  function renderMatching(session, q) {
+    var checked = session.state === 'checked';
+    var keys = 'ABCDEFGH';
+    var left = q.left || [], right = q.right || [];
+    var h = "<div class='col' style='gap:8px'>";
+    left.forEach(function (txt, i) {
+      var key = keys.charAt(i);
+      var sel = session.match[key] || '';
+      h += "<div class='row' style='gap:8px;align-items:center'>" +
+        "<span class='t-body' style='flex:0 0 46%;font-weight:600;line-height:1.3'>" + key + '. ' + XDY.esc(txt) + '</span>' +
+        "<select class='input' data-match='" + key + "' style='flex:1 1 auto;min-width:0;min-height:44px;padding:6px 8px;font-size:13px'" + (checked ? ' disabled' : '') + '>' +
+        "<option value=''>选配对…</option>";
+      right.forEach(function (rt, j) {
+        var num = String(j + 1);
+        h += "<option value='" + num + "'" + (sel === num ? ' selected' : '') + '>' + num + '. ' + XDY.esc(rt) + '</option>';
+      });
+      h += '</select></div>';
+    });
+    h += '</div>';
+    if (!checked) h += "<button class='cta' id='confirm-match' style='margin-top:6px'><span class='t-display'>确认配对</span></button>";
+    return h;
+  }
+
+  function renderWordOrder(session, q) {
+    var checked = session.state === 'checked';
+    var used = {};
+    session.order.forEach(function (i) { used[i] = true; });
+    var h = "<div class='answer-box" + (checked ? (session.correct ? ' ok' : ' bad') : '') + "' style='min-height:56px;flex-wrap:wrap;gap:6px;justify-content:flex-start;padding:8px 10px;font-size:16px'>";
+    if (session.order.length) {
+      session.order.forEach(function (ci, pos) {
+        h += "<button class='badge' style='background:#FFFFFF'" + (checked ? ' disabled' : '') + " data-unuse='" + pos + "'>" + XDY.esc(q.chunks[ci]) + '</button>';
+      });
+    } else {
+      h += "<span class='answer-ph'>按顺序点下面的词块</span>";
+    }
+    h += '</div>';
+    h += "<div class='chips-row' style='gap:8px'>";
+    q.chunks.forEach(function (c, i) {
+      h += "<button class='pick-chip" + (used[i] ? ' active' : '') + "' data-chunk='" + i + "'" + (checked || used[i] ? ' disabled' : '') + '>' + XDY.esc(c) + '</button>';
+    });
+    h += '</div>';
+    if (!checked) h += "<button class='cta' id='confirm-order' style='margin-top:6px'><span class='t-display'>确认答案</span></button>";
+    return h;
+  }
+
   function renderFeedback(session, q) {
     if (session.state !== 'checked') return '';
     var ok = session.correct;
     var h = "<section class='feedback " + (ok ? 'ok' : 'bad') + " col' aria-live='polite'>" +
       "<div class='row' style='gap:8px'>" + (ok ? XDY.svg.check : XDY.svg.cross) +
       "<span class='fb-title'>" + (ok ? '答对了！' : '再想想～正确答案是 ' + XDY.esc(answerText(q))) + '</span></div>';
-    if (q.explanation) h += "<div class='t-body fb-explain'>" + XDY.esc(q.explanation) + '</div>';
-    if (!ok && session.mode === 'learn') h += "<div class='t-muted'>这道题已收进错题本，之后要重做哦。</div>";
+    if (q.explain || q.explanation) h += "<div class='t-body fb-explain'>" + XDY.esc(q.explain || q.explanation) + '</div>';
+    if (!ok && (session.mode === 'learn' || session.mode === 'sync')) h += "<div class='t-muted'>这道题已收进错题本，之后要重做哦。</div>";
     if (!ok && session.mode === 'review') h += "<div class='t-muted'>别着急，这道题还会留在错题本里。</div>";
     h += '</section>';
     return h;
@@ -139,15 +205,24 @@
     var q = item.q;
     var checked = session.state === 'checked';
     var isLast = session.idx === session.questions.length - 1;
+    var body;
+    if (q.type === 'choice') body = renderChoices(session, q);
+    else if (q.type === 'true_false') body = renderChoices(session, { choices: [{ key: '对', text: '对（说法正确）' }, { key: '错', text: '错（说法不对）' }], answer: q.answer });
+    else if (q.type === 'numeric') body = renderNumeric(session, q);
+    else if (q.type === 'text') body = renderText(session, q);
+    else if (q.type === 'matching') body = renderMatching(session, q);
+    else if (q.type === 'word_order') body = renderWordOrder(session, q);
+    else body = renderText(session, q);
 
     var h = XDY.subHeader(frameTitle(session));
     h += "<div class='q-head'>" + renderProgress(session) + '</div>';
     h += "<section class='card q-card col'>" +
       "<div class='row' style='gap:6px'><span class='badge'>" + XDY.labels.difficultyOf(q.difficulty) + '</span>' +
-      "<span class='badge'>" + (q.type === 'choice' ? '选择题' : '填空题') + '</span></div>' +
+      "<span class='badge'>" + (TYPE_LABEL[q.type] || '题目') + '</span></div>' +
       "<div class='q-prompt'>" + XDY.esc(q.prompt) + '</div>' +
       (q.figure ? "<div class='q-figure'>" + q.figure + '</div>' : '') +
-      (q.type === 'choice' ? renderChoices(session, q) : renderNumeric(session, q)) +
+      (session.state === 'answering' && q.hint ? "<div class='t-muted'>提示：" + XDY.esc(q.hint) + '</div>' : '') +
+      body +
       '</section>';
     h += renderFeedback(session, q);
     if (checked) {
@@ -160,9 +235,10 @@
     var total = session.questions.length;
     var right = session.answers.filter(function (a) { return a.correct; }).length;
     var h = XDY.subHeader(frameTitle(session));
+    var metaText = session.mode === 'review' ? '错题复习完成' : (session.mode === 'sync' ? '课本同步练完成' : '练习完成');
 
     h += "<section class='card result-hero col'>" +
-      "<div class='t-meta'>" + (session.mode === 'review' ? '错题复习完成' : '练习完成') + '</div>' +
+      "<div class='t-meta'>" + metaText + '</div>' +
       "<div class='t-num result-score'>" + right + ' / ' + total + '</div>' +
       "<div class='t-display t-24'>" + (right === total ? '太棒了，全对！' : right === 0 ? '没关系，再试一次' : '完成啦，继续加油') + '</div>';
     if (session.mode === 'learn' && session.topicId) {
@@ -179,16 +255,17 @@
     });
     h += '</section>';
 
+    var finishLabel = session.mode === 'review' ? '回错题本' : (session.mode === 'sync' ? '回教材' : '回今天');
     h += "<div class='bottom-cta row' style='gap:10px'>" +
       "<button class='badge grow' id='again-btn' style='min-height:52px;justify-content:center'>再练一次</button>" +
-      "<button class='cta grow' id='finish-btn' style='width:auto'><span class='t-display'>" + (session.mode === 'review' ? '回错题本' : '回今天') + '</span></button></div>';
+      "<button class='cta grow' id='finish-btn' style='width:auto'><span class='t-display'>" + finishLabel + '</span></button></div>';
     return h;
   }
 
   function renderEmpty(session) {
     return XDY.subHeader(frameTitle(session)) +
       "<div class='card empty-state col'><div class='t-display t-26'>这里暂时没有题目</div>" +
-      "<div class='t-meta'>回教材目录挑一个知识点来练吧。</div></div>";
+      "<div class='t-meta'>回教材目录挑一个知识点或同步练来练吧。</div></div>";
   }
 
   window.Pages.practice = {
@@ -208,8 +285,8 @@
         var item = session.questions[session.idx];
         var q = item.q;
         var ok = XDY.isCorrect(q, raw);
-        session.picked = q.type === 'choice' ? raw : null;
-        session.input = q.type === 'numeric' ? String(raw) : '';
+        session.picked = (q.type === 'choice' || q.type === 'true_false') ? String(raw) : null;
+        if (q.type === 'numeric' || q.type === 'text') session.input = String(raw);
         session.correct = ok;
         session.state = 'checked';
         session.answers.push({ qid: q.id, correct: ok, prompt: q.prompt });
@@ -219,9 +296,7 @@
       }
 
       root.querySelectorAll('[data-choice]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          submit(btn.getAttribute('data-choice'));
-        });
+        btn.addEventListener('click', function () { submit(btn.getAttribute('data-choice')); });
       });
 
       root.querySelectorAll('[data-key]').forEach(function (btn) {
@@ -251,6 +326,57 @@
         submit(session.input);
       });
 
+      var textInput = root.querySelector('#text-ans');
+      if (textInput) {
+        textInput.addEventListener('input', function () { session.input = textInput.value; });
+        textInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var b = root.querySelector('#confirm-text'); if (b) b.click(); } });
+      }
+      var confirmText = root.querySelector('#confirm-text');
+      if (confirmText) confirmText.addEventListener('click', function () {
+        var v = (session.input || '').trim();
+        if (!v) { XDY.toast('先写下答案哦'); return; }
+        submit(v);
+      });
+
+      root.querySelectorAll('[data-match]').forEach(function (sel) {
+        sel.addEventListener('change', function () { session.match[sel.getAttribute('data-match')] = sel.value; });
+      });
+      var confirmMatch = root.querySelector('#confirm-match');
+      if (confirmMatch) confirmMatch.addEventListener('click', function () {
+        var keys = 'ABCDEFGH'.slice(0, (session.questions[session.idx].q.left || []).length).split('');
+        var pairs = [];
+        for (var i = 0; i < keys.length; i++) {
+          var v = session.match[keys[i]];
+          if (!v) { XDY.toast('每一行都选一个配对再确认'); return; }
+          pairs.push(keys[i] + '-' + v);
+        }
+        submit(pairs.join(','));
+      });
+
+      root.querySelectorAll('[data-chunk]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (session.state !== 'answering') return;
+          var q = session.questions[session.idx].q;
+          var i = Number(btn.getAttribute('data-chunk'));
+          if (session.order.indexOf(i) >= 0 || session.order.length >= q.chunks.length) return;
+          session.order.push(i);
+          XDY.render();
+        });
+      });
+      root.querySelectorAll('[data-unuse]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (session.state !== 'answering') return;
+          session.order.splice(Number(btn.getAttribute('data-unuse')), 1);
+          XDY.render();
+        });
+      });
+      var confirmOrder = root.querySelector('#confirm-order');
+      if (confirmOrder) confirmOrder.addEventListener('click', function () {
+        var q = session.questions[session.idx].q;
+        if (session.order.length < q.chunks.length) { XDY.toast('把下面的词块都用上哦'); return; }
+        submit(session.order.map(function (i) { return q.chunks[i]; }).join(','));
+      });
+
       var next = root.querySelector('#next-q');
       if (next) next.addEventListener('click', function () {
         if (session.idx + 1 < session.questions.length) {
@@ -259,6 +385,8 @@
           session.picked = null;
           session.correct = null;
           session.input = '';
+          session.match = {};
+          session.order = [];
         } else {
           session.state = 'result';
         }
@@ -274,8 +402,16 @@
       var finish = root.querySelector('#finish-btn');
       if (finish) finish.addEventListener('click', function () {
         var mode = session.mode;
+        var lessonId = session.lessonId;
+        var subject = session.subject, volumeId = session.volumeId;
         XDY.view.practice = null;
-        XDY.go(mode === 'review' ? 'wrong' : 'today');
+        if (mode === 'review') XDY.go('wrong');
+        else if (mode === 'sync') {
+          if (subject) {
+            XDY.view.book = { subject: subject, volumeId: volumeId, open: {}, openInit: null };
+            XDY.go('textbook', subject);
+          } else XDY.go('textbook');
+        } else XDY.go('today');
       });
     }
   };

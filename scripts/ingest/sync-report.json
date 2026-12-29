@@ -1,0 +1,205 @@
+{
+ "generatedAt": "2026-12-29",
+ "totals": {
+  "lessons": 2039,
+  "questions": 13895,
+  "volumes": 32,
+  "missing": 0
+ },
+ "missing": [],
+ "skippedQuestions": 0,
+ "volumes": {
+  "math-1-1": {
+   "lessons": 45,
+   "questions": 270,
+   "kp": 38,
+   "exam": 7
+  },
+  "math-1-2": {
+   "lessons": 46,
+   "questions": 276,
+   "kp": 38,
+   "exam": 8
+  },
+  "math-2-1": {
+   "lessons": 34,
+   "questions": 204,
+   "kp": 28,
+   "exam": 6
+  },
+  "math-2-2": {
+   "lessons": 48,
+   "questions": 288,
+   "kp": 41,
+   "exam": 7
+  },
+  "math-3-1": {
+   "lessons": 38,
+   "questions": 228,
+   "kp": 29,
+   "exam": 9
+  },
+  "math-3-2": {
+   "lessons": 46,
+   "questions": 276,
+   "kp": 38,
+   "exam": 8
+  },
+  "math-4-1": {
+   "lessons": 46,
+   "questions": 276,
+   "kp": 37,
+   "exam": 9
+  },
+  "math-4-2": {
+   "lessons": 50,
+   "questions": 434,
+   "kp": 40,
+   "exam": 10
+  },
+  "math-5-1": {
+   "lessons": 60,
+   "questions": 360,
+   "kp": 51,
+   "exam": 9
+  },
+  "math-5-2": {
+   "lessons": 45,
+   "questions": 388,
+   "kp": 36,
+   "exam": 9
+  },
+  "math-6-1": {
+   "lessons": 56,
+   "questions": 336,
+   "kp": 47,
+   "exam": 9
+  },
+  "math-6-2": {
+   "lessons": 29,
+   "questions": 252,
+   "kp": 23,
+   "exam": 6
+  },
+  "chinese-1-1": {
+   "lessons": 45,
+   "questions": 377,
+   "kp": 37,
+   "exam": 8
+  },
+  "chinese-1-2": {
+   "lessons": 73,
+   "questions": 522,
+   "kp": 65,
+   "exam": 8
+  },
+  "chinese-2-1": {
+   "lessons": 44,
+   "questions": 264,
+   "kp": 36,
+   "exam": 8
+  },
+  "chinese-2-2": {
+   "lessons": 90,
+   "questions": 624,
+   "kp": 82,
+   "exam": 8
+  },
+  "chinese-3-1": {
+   "lessons": 43,
+   "questions": 258,
+   "kp": 35,
+   "exam": 8
+  },
+  "chinese-3-2": {
+   "lessons": 114,
+   "questions": 767,
+   "kp": 106,
+   "exam": 8
+  },
+  "chinese-4-1": {
+   "lessons": 63,
+   "questions": 468,
+   "kp": 55,
+   "exam": 8
+  },
+  "chinese-4-2": {
+   "lessons": 141,
+   "questions": 927,
+   "kp": 133,
+   "exam": 8
+  },
+  "chinese-5-1": {
+   "lessons": 44,
+   "questions": 264,
+   "kp": 36,
+   "exam": 8
+  },
+  "chinese-5-2": {
+   "lessons": 89,
+   "questions": 652,
+   "kp": 81,
+   "exam": 8
+  },
+  "chinese-6-1": {
+   "lessons": 54,
+   "questions": 432,
+   "kp": 46,
+   "exam": 8
+  },
+  "chinese-6-2": {
+   "lessons": 46,
+   "questions": 350,
+   "kp": 40,
+   "exam": 6
+  },
+  "english-3-1": {
+   "lessons": 33,
+   "questions": 198,
+   "kp": 26,
+   "exam": 7
+  },
+  "english-3-2": {
+   "lessons": 48,
+   "questions": 382,
+   "kp": 42,
+   "exam": 6
+  },
+  "english-4-1": {
+   "lessons": 111,
+   "questions": 729,
+   "kp": 105,
+   "exam": 6
+  },
+  "english-4-2": {
+   "lessons": 72,
+   "questions": 510,
+   "kp": 66,
+   "exam": 6
+  },
+  "english-5-1": {
+   "lessons": 46,
+   "questions": 359,
+   "kp": 40,
+   "exam": 6
+  },
+  "english-5-2": {
+   "lessons": 75,
+   "questions": 524,
+   "kp": 69,
+   "exam": 6
+  },
+  "english-6-1": {
+   "lessons": 150,
+   "questions": 965,
+   "kp": 143,
+   "exam": 7
+  },
+  "english-6-2": {
+   "lessons": 115,
+   "questions": 735,
+   "kp": 110,
+   "exam": 5
+  }
+ }
+}

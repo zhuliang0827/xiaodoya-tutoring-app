@@ -37,6 +37,21 @@
       h += '</div>';
 
       /* 单元列表 */
+      var syncVol = XDY.sync ? XDY.sync.volume(cur.volume.id) : null;
+      var syncByUnit = {};
+      var syncExtra = [];
+      if (syncVol) {
+        (syncVol.units || []).forEach(function (g) { syncByUnit[g.unitId] = g.lessons || []; });
+        syncExtra = syncVol.extraUnits || [];
+      }
+      function lessonRow(l) {
+        return "<button class='topic-row sync-row' data-lesson='" + l.id + "'>" +
+          "<span class='badge" + (l.kind === 'exam' ? ' soon' : '') + "' style='flex:0 0 auto'>" + (l.kind === 'exam' ? '挑战' : '同步') + '</span>' +
+          "<span class='col grow' style='gap:2px;text-align:left'><span class='topic-name'>" + XDY.esc(l.title) + '</span>' +
+          "<span class='t-muted'>" + l.q + ' 题</span></span>' +
+          "<span class='t-meta'>去练 →</span></button>";
+      }
+
       if (book.openInit !== cur.volume.id) {
         book.openInit = cur.volume.id;
         book.open = {};
@@ -48,14 +63,15 @@
       }
       var open = book.open;
       var currentGrade = ctx.child.grade;
-      cur.volume.units.forEach(function (unit, uIdx) {
+      cur.volume.units.forEach(function (unit) {
         var mastered = 0;
         unit.topics.forEach(function (tid) { if (XDY.topicStatus(st, tid) === 'm') mastered++; });
+        var lessons = syncByUnit[unit.id] || [];
         var isOpen = open[unit.id] !== undefined ? open[unit.id] : false;
         h += "<section class='unit'>" +
           "<button class='unit-head row between' data-unit='" + unit.id + "' aria-expanded='" + (isOpen ? 'true' : 'false') + "'>" +
           "<span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(unit.title) + '</span>' +
-          "<span class='t-muted'>" + unit.topics.length + ' 个知识点 · 已掌握 ' + mastered + '</span></span>' +
+          "<span class='t-muted'>" + unit.topics.length + ' 个知识点' + (lessons.length ? ' · ' + lessons.length + ' 课同步练' : '') + ' · 已掌握 ' + mastered + '</span></span>' +
           "<span class='unit-arrow" + (isOpen ? ' open' : '') + "'>▾</span></button>";
         if (isOpen) {
           h += "<div class='unit-body'>";
@@ -68,6 +84,26 @@
               "<span class='t-muted'>" + XDY.labels.typeOf(t.type) + (t.domain ? ' · ' + XDY.esc(t.domain) : '') + '</span></span>' +
               "<span class='t-meta'>" + XDY.labels.statusOf(ts) + '</span></button>';
           });
+          if (lessons.length) {
+            h += "<div class='sync-head'><span class='t-title'>课本同步练</span><span class='t-muted'>聪聪学堂 · " + lessons.length + ' 课</span></div>';
+            lessons.forEach(function (l) { h += lessonRow(l); });
+          }
+          h += '</div>';
+        }
+        h += '</section>';
+      });
+
+      syncExtra.forEach(function (g) {
+        var xid = 'x-' + g.unitId;
+        var isOpen = open[xid] !== undefined ? open[xid] : false;
+        h += "<section class='unit'>" +
+          "<button class='unit-head row between' data-unit='" + xid + "' aria-expanded='" + (isOpen ? 'true' : 'false') + "'>" +
+          "<span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(g.title || '其他同步练') + '</span>' +
+          "<span class='t-muted'>课本同步练 ' + g.lessons.length + ' 课</span></span>" +
+          "<span class='unit-arrow" + (isOpen ? ' open' : '') + "'>▾</span></button>";
+        if (isOpen) {
+          h += "<div class='unit-body'>";
+          g.lessons.forEach(function (l) { h += lessonRow(l); });
           h += '</div>';
         }
         h += '</section>';
@@ -137,6 +173,13 @@
         btn.addEventListener('click', function () {
           XDY.log('topic_open', { topicId: btn.getAttribute('data-topic'), from: 'textbook' });
           XDY.go('topic', btn.getAttribute('data-topic'));
+        });
+      });
+
+      root.querySelectorAll('[data-lesson]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          XDY.log('sync_lesson_open', { lessonId: btn.getAttribute('data-lesson'), from: 'textbook' });
+          XDY.go('lesson', btn.getAttribute('data-lesson'));
         });
       });
     }

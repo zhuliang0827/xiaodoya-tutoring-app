@@ -52,7 +52,7 @@
   if (window.Capacitor) bindStatusBar();
   else window.addEventListener('capacitorready', bindStatusBar);
 
-  var needPages = ['onboarding', 'today', 'textbook', 'topic', 'practice', 'wrong', 'report', 'about'];
+  var needPages = ['onboarding', 'today', 'textbook', 'topic', 'practice', 'wrong', 'report', 'about', 'lesson'];
   var pagesOk = !!(window.Pages && needPages.every(function (n) { return typeof window.Pages[n] === 'object'; }));
   window.__XDY_READY = pagesOk;
 

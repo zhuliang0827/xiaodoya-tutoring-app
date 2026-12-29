@@ -30,7 +30,7 @@ ctx.window = ctx;
 vm.createContext(ctx);
 
 const load = (rel) => vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
-['app/version.js', 'app/data/curriculum/meta.js', 'app/data/curriculum/topics.js', 'app/data/curriculum/questions.js', 'app/core.js'].forEach(load);
+['app/version.js', 'app/data/curriculum/meta.js', 'app/data/curriculum/topics.js', 'app/data/curriculum/questions.js', 'app/data/sync/meta.js', 'app/data/sync/lessons.js', 'app/core.js'].forEach(load);
 const XDY = ctx.XDY;
 
 let passed = 0;
@@ -158,6 +158,61 @@ test('掌握度：按孩子当前年级册次统计', () => {
   assert.equal(math.learned, learned);
   assert.equal(math.mastered, mastered);
   assert.equal(math.total, 31);
+});
+
+/* 3.5 同步练（聪聪学堂） */
+test('同步练数据：课时/题目/知识点讲解与题型覆盖', () => {
+  const sm = XDY.sync.meta;
+  assert.ok(sm && sm.stats && sm.stats.lessons > 0 && sm.stats.questions > 0);
+  const lessons = ctx.XDY_SYNC_LESSONS;
+  const ids = Object.keys(lessons);
+  assert.equal(sm.stats.lessons, ids.length);
+  const types = new Set();
+  let withKn = 0, qCount = 0;
+  ids.forEach((id) => {
+    const l = lessons[id];
+    assert.ok(l.title && l.volumeId && Array.isArray(l.questions));
+    if (l.knowledge && l.knowledge.core) withKn++;
+    l.questions.forEach((q) => { types.add(q.type); qCount++; });
+  });
+  assert.equal(sm.stats.questions, qCount);
+  assert.ok(withKn > 0, '应有带讲解的课次');
+  ['choice', 'true_false', 'numeric', 'text', 'matching', 'word_order'].forEach((t) => {
+    assert.ok(types.has(t), '缺少题型 ' + t);
+  });
+});
+
+test('同步练判题：判断 / 文字 / 连线 / 词块排序', () => {
+  assert.equal(XDY.isCorrect({ type: 'true_false', answer: '对' }, '对'), true);
+  assert.equal(XDY.isCorrect({ type: 'true_false', answer: '对' }, '错'), false);
+  assert.equal(XDY.isCorrect({ type: 'text', answer: 'welcome' }, '  Welcome '), true);
+  assert.equal(XDY.isCorrect({ type: 'text', answer: '看清楚' }, '看清楚'), true);
+  assert.equal(XDY.isCorrect({ type: 'matching', answer: 'A-4,B-2,C-3,D-1' }, 'A-4, B-2 ,C-3,D-1'), true);
+  assert.equal(XDY.isCorrect({ type: 'matching', answer: 'A-4,B-2,C-3,D-1' }, 'A-4,B-2,C-3,D-2'), false);
+  assert.equal(XDY.isCorrect({ type: 'word_order', answer: 'Good,morning,teacher' }, 'Good,morning,teacher'), true);
+  assert.equal(XDY.isCorrect({ type: 'word_order', answer: 'Good,morning,teacher' }, 'morning,Good,teacher'), false);
+});
+
+test('同步练：答错进错题本（伪知识点）→ 对 2 次移出，不影响原知识点掌握度', () => {
+  const lid = Object.keys(ctx.XDY_SYNC_LESSONS).find((id) => ctx.XDY_SYNC_LESSONS[id].questions.length > 0);
+  const lesson = ctx.XDY_SYNC_LESSONS[lid];
+  const q = lesson.questions[0];
+  const tid = 'sync:' + lid;
+  const before = JSON.stringify(XDY.state.get('kid1').topics);
+  XDY.recordAnswer('kid1', tid, q.id, false);
+  const hit = XDY.wrongList('kid1').find((w) => w.qid === q.id);
+  assert.ok(hit, '错题应进入错题本');
+  assert.equal(hit.topic.name, lesson.title);
+  assert.equal(hit.topic.pseudo, true);
+  assert.ok(XDY.data.topic(tid));
+  // 原知识点记录不受影响（只有新增的 sync: 键）
+  const st = XDY.state.get('kid1');
+  const orig = Object.assign({}, st.topics); delete orig[tid];
+  assert.equal(JSON.stringify(orig), before);
+  XDY.recordAnswer('kid1', tid, q.id, true);
+  assert.ok(XDY.wrongList('kid1').some((w) => w.qid === q.id), '答对 1 次仍保留');
+  XDY.recordAnswer('kid1', tid, q.id, true);
+  assert.ok(!XDY.wrongList('kid1').some((w) => w.qid === q.id), '答对 2 次移出');
 });
 
 /* 4. 数据版本迁移 */

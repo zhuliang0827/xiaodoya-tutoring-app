@@ -605,3 +605,7 @@ body.preview .preview-status { display: flex; }
 .stat-grid { display: flex; gap: 8px; }
 .stat { flex: 1 1 0; padding: 8px 6px; border: var(--stroke) solid var(--ink); border-radius: var(--radius-card); background: var(--paper); text-align: center; }
 .stat-num { font-size: 22px; }
+
+/* ================= V3.1 同步练 ================= */
+.sync-head { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 10px 0 2px; border-top: 2px dashed rgba(0, 0, 0, .18); }
+.sync-row .badge { min-width: 44px; justify-content: center; }

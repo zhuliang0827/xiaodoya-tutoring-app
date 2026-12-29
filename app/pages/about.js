@@ -132,6 +132,21 @@
         "<div class='t-muted'>修改说明：" + XDY.esc(src.modifications || '') + '</div>' +
         '</section>';
 
+      /* 同步练来源（聪聪学堂） */
+      if (ctx.syncMeta && ctx.syncMeta.source) {
+        var ss = ctx.syncMeta.source, sstat = ctx.syncMeta.stats || {};
+        h += "<section class='card info-card col'>" +
+          "<div class='row between'><span class='t-title'>课本同步练来源</span><span class='badge'>非商业使用</span></div>" +
+          "<div class='about-name t-display t-22'>" + XDY.esc(ss.name || '聪聪学堂') + '</div>' +
+          "<div class='t-meta about-url'>" + XDY.esc(ss.repo || '') + '</div>' +
+          "<div class='t-meta'>版本：" + XDY.esc(ss.release || '') + '</div>' +
+          "<div class='t-muted'>许可：" + XDY.esc(ss.license || '') + '</div>' +
+          "<div class='t-meta about-url'>" + XDY.esc(ss.licenseUrl || '') + '</div>' +
+          "<div class='t-muted'>修改说明：" + XDY.esc(ss.modifications || '') + '</div>' +
+          "<div class='t-muted'>同步练：" + (sstat.lessons || 0) + ' 课 · ' + (sstat.questions || 0) + ' 题</div>' +
+          '</section>';
+      }
+
       h += "<section class='card info-card col'>" +
         "<div class='t-title'>本机内容规模</div>" +
         "<div class='stat-grid'>" +
@@ -140,6 +155,7 @@
         "<div class='stat'><div class='t-num stat-num'>" + (stats.volumes || 0) + "</div><div class='t-muted'>册次</div></div>" +
         '</div>' +
         "<div class='t-muted'>覆盖小学 1–6 年级语文（统编版）、数学（人教版）、英语（人教 PEP，三年级起点）。</div>" +
+        (ctx.syncMeta && ctx.syncMeta.stats ? "<div class='t-muted'>另有课本同步练 " + ctx.syncMeta.stats.lessons + ' 课 · ' + ctx.syncMeta.stats.questions + ' 题（聪聪学堂）</div>' : '') +
         "<div class='t-muted'>生成日期：" + XDY.esc(ctx.meta.generatedAt || '') + '</div>' +
         '</section>';
 

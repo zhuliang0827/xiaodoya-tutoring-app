@@ -14,7 +14,10 @@
       (q.choices || []).forEach(function (c) { if (c.key === q.answer) hit = c; });
       return hit ? q.answer + '. ' + (hit.text || '') : q.answer;
     }
-    return q.answer;
+    if (q.type === 'matching' || q.type === 'word_order') {
+      return String(q.answer || '').replace(/,/g, ' ');
+    }
+    return String(q.answer == null ? '' : q.answer);
   }
 
   window.Pages.wrong = {
