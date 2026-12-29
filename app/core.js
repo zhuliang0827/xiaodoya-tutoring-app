@@ -478,9 +478,15 @@
     return XDY.numEqual(input, q.answer, q.accept || []);
   };
 
+  var DIFF_ORDER = { basic: 0, standard: 1, advanced: 2, challenge: 3 };
+  // 取该知识点全部题目（源数据每知识点 4 题）：难度从易到难，同难度内随机，保证挑战题出现
   XDY.pickQuestions = function (topicId) {
     var qs = XDY.data.questions(topicId).slice();
-    return qs.slice(0, 3);
+    var arr = qs.map(function (q, i) {
+      return { q: q, i: i, r: DIFF_ORDER[q.difficulty] == null ? 9 : DIFF_ORDER[q.difficulty], k: Math.random() };
+    });
+    arr.sort(function (a, b) { return (a.r - b.r) || (a.k - b.k); });
+    return arr.map(function (x) { return x.q; });
   };
 
   /* ---------- 视图 / 路由 ---------- */

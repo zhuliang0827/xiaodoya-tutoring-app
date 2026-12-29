@@ -46,7 +46,7 @@ with sync_playwright() as p:
     page.click("#start-topic"); page.wait_for_timeout(300)
     assert page.locator("#start-practice").count() == 1
     page.click("#start-practice"); page.wait_for_timeout(300)
-    for i in range(3):
+    for i in range(4):
         if page.locator(".choices .choice").count():
             page.locator(".choices .choice").first.click()
         else:

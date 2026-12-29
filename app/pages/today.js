@@ -20,7 +20,7 @@
       if (task.kind === 'learn') {
         var t = task.topic;
         h += "<section class='card task-card col' aria-label='今日任务'>" +
-          "<div class='row between'><span class='badge soon'>今天学这个</span><span class='t-muted'>约 5 分钟 · 3 道题</span></div>" +
+          "<div class='row between'><span class='badge soon'>今天学这个</span><span class='t-muted'>约 " + Math.round(XDY.data.questions(t.id).length * 1.5) + ' 分钟 · ' + XDY.data.questions(t.id).length + ' 道题</span></div>' +
           "<div class='row' style='gap:10px;align-items:flex-start'>" +
           "<span class='subject-box " + t.subject + "'>" + SUB_SHORT[t.subject] + '</span>' +
           "<div class='col grow' style='gap:3px'><div class='task-title'>" + XDY.esc(t.name) + '</div>' +

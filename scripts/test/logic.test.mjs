@@ -121,6 +121,18 @@ test('今日任务：有错题先复习，否则给当前册次第一个未掌�
   assert.ok(vol.units.some(u => u.topics.includes(task.topicId)));
 });
 
+test('抽题：每知识点 4 题全出、难度不降序且含挑战题', () => {
+  const qs = XDY.pickQuestions('cnm_p074');
+  assert.equal(qs.length, 4);
+  assert.equal(qs.filter(q => q.difficulty === 'challenge').length, 1);
+  const rank = { basic: 0, standard: 1, advanced: 2, challenge: 3 };
+  for (let i = 1; i < qs.length; i++) assert.ok(rank[qs[i].difficulty] >= rank[qs[i - 1].difficulty]);
+  // 多次抽样应出现不同的同难度顺序（随机）
+  const keys = new Set();
+  for (let n = 0; n < 20; n++) keys.add(XDY.pickQuestions('cnm_p074').map(q => q.id).join(','));
+  assert.ok(keys.size > 1, '同难度题应随机排序');
+});
+
 test('周统计与打卡', () => {
   const ws = XDY.weekStats('kid1', 0);
   assert.ok(ws.questions >= 5, '至少记录了 5 次作答');
