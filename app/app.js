@@ -52,6 +52,14 @@
   if (window.Capacitor) bindStatusBar();
   else window.addEventListener('capacitorready', bindStatusBar);
 
+  var needPages = ['onboarding', 'today', 'textbook', 'topic', 'practice', 'wrong', 'report', 'about'];
+  var pagesOk = !!(window.Pages && needPages.every(function (n) { return typeof window.Pages[n] === 'object'; }));
+  window.__XDY_READY = pagesOk;
+
+  // 热更新静默检查：真机或本机带 ?upd= 测试时启用
+  var isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  if (XDY.updater && (!isLocal || window.XDY_UPDATE_LOCAL_OVERRIDE)) XDY.updater.autoCheck();
+
   // PWA 预览用 Service Worker（Capacitor 内不注册）
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) {
     navigator.serviceWorker.register('./sw.js').catch(function () {});

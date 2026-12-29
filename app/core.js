@@ -4,7 +4,7 @@
 
   var PREFIX = 'xiaodoya:v3:';
   var XDY = window.XDY = {};
-  XDY.VERSION = '3.0.0';
+  XDY.VERSION = window.XDY_VERSION || '3.0.1';
 
   /* ---------- SVG ---------- */
   XDY.svg = {

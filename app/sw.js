@@ -1,10 +1,10 @@
 /* PWA 预览用缓存 */
-const CACHE = 'xiaodoya-v3-preview-1';
+const CACHE = 'xiaodoya-v3-preview-2';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './styles/tokens.css',
   './data/curriculum/meta.js', './data/curriculum/topics.js', './data/curriculum/questions.js',
-  './core.js', './app.js',
+  './boot.js', './version.js', './updater.js', './core.js', './app.js',
   './pages/onboarding.js', './pages/today.js', './pages/textbook.js', './pages/topic.js',
   './pages/practice.js', './pages/wrong.js', './pages/report.js', './pages/about.js',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png',
