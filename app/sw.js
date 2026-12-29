@@ -1,12 +1,14 @@
-/* PWA 预览用缓存（不静默 skipWaiting） */
-const CACHE = 'xiaodoya-v1-preview-1';
+/* PWA 预览用缓存 */
+const CACHE = 'xiaodoya-v3-preview-1';
 const ASSETS = [
   './', './index.html', './manifest.json',
-  './styles/tokens.css', './data/mock.js',
+  './styles/tokens.css',
+  './data/curriculum/meta.js', './data/curriculum/topics.js', './data/curriculum/questions.js',
   './core.js', './app.js',
-  './pages/home.js', './pages/class.js', './pages/report.js',
+  './pages/onboarding.js', './pages/today.js', './pages/textbook.js', './pages/topic.js',
+  './pages/practice.js', './pages/wrong.js', './pages/report.js', './pages/about.js',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png',
-  './assets/fonts/zcool-kuaile-subset.ttf', './assets/fonts/outfit-bold-subset.ttf'
+  './assets/fonts/zcool-kuaile-subset.ttf', './assets/fonts/outfit-bold-subset.ttf', './assets/fonts/outfit-semibold-subset.ttf'
 ];
 
 self.addEventListener('install', (e) => {

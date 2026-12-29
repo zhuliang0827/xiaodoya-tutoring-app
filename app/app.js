@@ -16,12 +16,7 @@
     }, 50);
   }
 
-  document.addEventListener('backbutton', function (e) {
-    e.preventDefault();
-    XDY.back();
-  });
-
-  // Capacitor Android 物理返回键
+  // Capacitor Android 物理返回键（统一走 App 插件事件，避免与 document backbutton 重复触发）
   function bindCapacitorBack() {
     var cap = window.Capacitor;
     if (!cap || !cap.Plugins || !cap.Plugins.App) return;

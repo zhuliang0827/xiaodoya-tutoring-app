@@ -1,0 +1,39 @@
+{
+  "generatedAt": "2026-12-29",
+  "source": {
+    "name": "cn-math-taxonomy",
+    "author": "xiaoyang111222（cn-math-taxonomy 项目）",
+    "repo": "https://github.com/xiaoyang111222/cn-math-taxonomy",
+    "commit": "1c04d5d75176ea0871a0becbebe99783d311f1ab",
+    "commitShort": "1c04d5d",
+    "license": "CC BY-NC 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "modifications": "仅保留小学 1–6 年级语文/数学/英语；裁剪字段；题目按难度重排；章节解析为册次与单元；未改动题干与答案。"
+  },
+  "stats": {
+    "topics": 1066,
+    "questions": 4264,
+    "bySubject": {
+      "chinese": {
+        "topics": 494,
+        "questions": 1976,
+        "volumes": 12,
+        "units": 96
+      },
+      "math": {
+        "topics": 297,
+        "questions": 1188,
+        "volumes": 12,
+        "units": 105
+      },
+      "english": {
+        "topics": 275,
+        "questions": 1100,
+        "volumes": 8,
+        "units": 49
+      }
+    },
+    "issues": []
+  },
+  "issues": []
+}

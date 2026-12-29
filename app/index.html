@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="theme-color" content="#FCFAF2" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>小豆芽 · 小学生补习</title>
+  <title>小豆芽 · 小学同步学习</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="assets/icons/icon-192.png" />
   <link rel="stylesheet" href="styles/tokens.css" />
@@ -19,7 +19,7 @@
       <path d="M86 56L92 46L80 44" stroke="#FF90E8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <div class="t-display t-26">请竖屏使用</div>
-    <div class="t-meta">小豆芽 V1 已锁定竖屏，转回竖屏即可继续</div>
+    <div class="t-meta">小豆芽已锁定竖屏，转回竖屏即可继续</div>
   </div>
 
   <div class="device" id="device">
@@ -38,7 +38,7 @@
 
     <main class="content" id="content" aria-live="polite"></main>
 
-    <nav class="tab-wrap" aria-label="主导航">
+    <nav class="tab-wrap" id="tab-wrap" aria-label="主导航">
       <div class="tab-pill" id="tab-pill"></div>
     </nav>
   </div>
@@ -48,11 +48,18 @@
   </div>
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="data/mock.js"></script>
+  <script src="data/curriculum/meta.js"></script>
+  <script src="data/curriculum/topics.js"></script>
+  <script src="data/curriculum/questions.js"></script>
   <script src="core.js"></script>
-  <script src="pages/home.js"></script>
-  <script src="pages/class.js"></script>
+  <script src="pages/onboarding.js"></script>
+  <script src="pages/today.js"></script>
+  <script src="pages/textbook.js"></script>
+  <script src="pages/topic.js"></script>
+  <script src="pages/practice.js"></script>
+  <script src="pages/wrong.js"></script>
   <script src="pages/report.js"></script>
+  <script src="pages/about.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

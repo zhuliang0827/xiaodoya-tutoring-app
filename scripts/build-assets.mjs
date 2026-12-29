@@ -12,13 +12,7 @@ function run(cmd, args) {
   execFileSync(cmd, args, { stdio: 'inherit', cwd: root });
 }
 
-// 1. mock.json -> mock.js
-const mock = JSON.parse(fs.readFileSync(path.join(app, 'data', 'mock.json'), 'utf8'));
-fs.writeFileSync(path.join(app, 'data', 'mock.js'),
-  '/* 由 mock.json 自动生成，勿手改 */\nwindow.MOCK = ' + JSON.stringify(mock, null, 2) + ';\n');
-console.log('generated app/data/mock.js');
-
-// 2. 字体源文件（仅构建期需要）
+// 1. 字体源文件（仅构建期需要）
 const sources = {
   '/tmp/ZCOOLKuaiLe.ttf': 'https://fonts.gstatic.com/s/zcoolkuaile/v22/tssqApdaRQokwFjFJjvM6h2Wpg.ttf',
   '/tmp/Outfit-Bold.ttf': 'https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4deyC4E.ttf',

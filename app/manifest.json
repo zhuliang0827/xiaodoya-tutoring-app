@@ -1,7 +1,7 @@
 {
-  "name": "小豆芽 · 小学生补习",
+  "name": "小豆芽 · 小学同步学习",
   "short_name": "小豆芽",
-  "description": "小学生补习课程与学习报告（V1 本地演示版）",
+  "description": "小学 1–6 年级语数英同步教材知识点与练习（家庭自用本地离线版）",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -4,6 +4,7 @@
   "private": true,
   "description": "小豆芽 · 小学生补习 App（安卓平板侧载 V1）",
   "scripts": {
+    "ingest": "node scripts/ingest/build-curriculum.mjs",
     "build:assets": "node scripts/build-assets.mjs",
     "cap:add": "npx cap add android",
     "cap:sync": "npx cap sync android",

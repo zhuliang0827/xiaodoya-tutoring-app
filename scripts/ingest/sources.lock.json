@@ -1,0 +1,32 @@
+{
+  "repo": "xiaoyang111222/cn-math-taxonomy",
+  "commit": "1c04d5d75176ea0871a0becbebe99783d311f1ab",
+  "files": {
+    "topics.json": {
+      "sha256": "a4dfbf48a77deafc3ecb8e6c9e5fb7ea765cc9f2bd731cbb68a1ebda16c25520",
+      "bytes": 4404570,
+      "path": "data/topics.json"
+    },
+    "dependencies.json": {
+      "sha256": "0fae7ea543daca8971ad10f83db7af9d284a2d0986815e20d65871319cf444f7",
+      "bytes": 1462911,
+      "path": "data/dependencies.json"
+    },
+    "questions/math.json": {
+      "sha256": "04404f67e7541da54668000dddc94cf600bceca10623fb6cddf5e4f57a4f510a",
+      "bytes": 3667282,
+      "path": "data/questions/math.json"
+    },
+    "questions/chinese.json": {
+      "sha256": "aab2dccf6cd3b5958e44fe3ad07cdad85c4d179a296b3e8413a1c9912a0a1e77",
+      "bytes": 1701931,
+      "path": "data/questions/chinese.json"
+    },
+    "questions/english.json": {
+      "sha256": "728bcbe656e31dfaed72f5b12d028a245ec0953322efdf8cd92add3ff6b113fc",
+      "bytes": 1312181,
+      "path": "data/questions/english.json"
+    }
+  },
+  "fetchedAt": "2026-12-29T02:07:34.316Z"
+}
