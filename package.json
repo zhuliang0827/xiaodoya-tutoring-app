@@ -1,6 +1,6 @@
 {
   "name": "xiaodoya-tutoring-app",
-  "version": "3.0.1",
+  "version": "3.0.3",
   "private": true,
   "description": "小豆芽 · 小学生补习 App（安卓平板侧载 V1）",
   "scripts": {
@@ -11,7 +11,8 @@
     "cap:open": "npx cap open android",
     "build:apk": "npm run build:assets && (test -d android || npx cap add android) && npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug",
     "publish:hot": "node scripts/publish-hot.mjs",
-    "patch:android": "node scripts/ci/patch-android.mjs"
+    "patch:android": "node scripts/ci/patch-android.mjs",
+    "test": "node scripts/test/logic.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
