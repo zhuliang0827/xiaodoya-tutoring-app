@@ -33,32 +33,57 @@
     return { version: window.XDY_VERSION || '0.0.0', source: hot ? 'hot' : 'apk', hot: hot };
   }
 
-  function fetchManifest() {
-    var bases = (window.XDY_UPDATE_BASES || []).slice();
-    var i = 0, errs = [];
-    function tryNext() {
-      if (i >= bases.length) return Promise.reject(new Error('no mirror: ' + errs.join(' | ')));
-      var base = bases[i++];
-      if (base.charAt(base.length - 1) !== '/') base += '/';
-      return fetch(base + 'hot.json?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+  function normBase(b) { return b.charAt(b.length - 1) === '/' ? b : b + '/'; }
+
+  function fetchManifestFrom(base) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, 8000);
+      fetch(base + 'hot.json?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       }).then(function (m) {
         if (!m || !m.version || !m.files) throw new Error('bad manifest');
-        return { base: base, manifest: m };
+        if (!done) { done = true; clearTimeout(timer); resolve({ base: base, manifest: m }); }
       }).catch(function (e) {
-        errs.push((e && e.message) || String(e));
-        return tryNext();
+        if (!done) { done = true; clearTimeout(timer); reject(e); }
       });
-    }
-    return tryNext();
+    });
+  }
+
+  // 并行查询全部镜像，取版本号最高的清单（避免某个 CDN 缓存了旧 hot.json 遮住新版本）
+  function fetchManifest() {
+    var bases = (window.XDY_UPDATE_BASES || []).map(normBase);
+    return Promise.all(bases.map(function (b) {
+      return fetchManifestFrom(b).catch(function () { return null; });
+    })).then(function (list) {
+      var ok = list.filter(Boolean);
+      if (!ok.length) throw new Error('no mirror reachable');
+      ok.sort(function (a, b) { return cmpVer(b.manifest.version, a.manifest.version); });
+      return { base: ok[0].base, manifest: ok[0].manifest, bases: bases };
+    });
   }
 
   function downloadBundle(found) {
-    var base = found.base, m = found.manifest;
+    var m = found.manifest;
     var paths = Object.keys(m.files || {});
     if (!paths.length) return Promise.reject(new Error('empty manifest'));
+    var bases = [found.base].concat((found.bases || []).filter(function (b) { return b !== found.base; }));
     var files = {}, idx = 0;
+
+    function fetchFile(p) {
+      var i = 0;
+      function tryNext() {
+        if (i >= bases.length) return Promise.reject(new Error('all mirrors failed @' + p));
+        var url = bases[i++] + 'v/' + m.version + '/' + p;
+        return fetch(url, { cache: 'no-store' }).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status + ' @' + p);
+          return res.arrayBuffer();
+        }).catch(function () { return tryNext(); });
+      }
+      return tryNext();
+    }
+
     function step() {
       if (idx >= paths.length) {
         return Promise.resolve({
@@ -68,12 +93,8 @@
       }
       var p = paths[idx++];
       var meta = m.files[p];
-      var url = base + 'v/' + m.version + '/' + p;
-      return fetch(url, { cache: 'no-store' }).then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status + ' @' + p);
-        return res.arrayBuffer();
-      }).then(function (buf) {
-        if (!meta || !meta.sha256) throw new Error('missing sha256 @' + p);
+      if (!meta || !meta.sha256) return Promise.reject(new Error('missing sha256 @' + p));
+      return fetchFile(p).then(function (buf) {
         return sha256(buf).then(function (h) {
           if (h !== meta.sha256) throw new Error('checksum mismatch @' + p);
           files[p] = new TextDecoder('utf-8').decode(buf);
