@@ -64,12 +64,13 @@
     });
   }
 
-  function downloadBundle(found) {
+  function downloadBundle(found, prev) {
     var m = found.manifest;
     var paths = Object.keys(m.files || {});
     if (!paths.length) return Promise.reject(new Error('empty manifest'));
     var bases = [found.base].concat((found.bases || []).filter(function (b) { return b !== found.base; }));
-    var files = {}, idx = 0;
+    var files = {}, shas = {}, idx = 0;
+    var canReuse = !!(prev && prev.sha && prev.files);
 
     function fetchFile(p) {
       var i = 0;
@@ -88,16 +89,22 @@
       if (idx >= paths.length) {
         return Promise.resolve({
           version: m.version, note: m.note || '', publishedAt: m.publishedAt || '',
-          installedAt: new Date().toISOString(), files: files
+          installedAt: new Date().toISOString(), files: files, sha: shas
         });
       }
       var p = paths[idx++];
       var meta = m.files[p];
       if (!meta || !meta.sha256) return Promise.reject(new Error('missing sha256 @' + p));
+      // 与当前已安装热更包中同路径文件哈希一致时，直接复用本地内容，不重复下载
+      if (canReuse && prev.sha[p] === meta.sha256 && typeof prev.files[p] === 'string') {
+        files[p] = prev.files[p]; shas[p] = meta.sha256;
+        return step();
+      }
       return fetchFile(p).then(function (buf) {
         return sha256(buf).then(function (h) {
           if (h !== meta.sha256) throw new Error('checksum mismatch @' + p);
           files[p] = new TextDecoder('utf-8').decode(buf);
+          shas[p] = h;
           return step();
         });
       });
@@ -107,6 +114,9 @@
 
   function failedVersion() {
     try { return localStorage.getItem('xiaodoya:v3:hotfail') || ''; } catch (e) { return ''; }
+  }
+  function clearFail() {
+    try { localStorage.removeItem('xiaodoya:v3:hotfail'); } catch (e) {}
   }
 
   var busy = false;
@@ -118,16 +128,19 @@
     var cur = currentInfo();
     return fetchManifest().then(function (found) {
       var m = found.manifest;
+      // 先比较版本：当前版本已不低于线上版本时直接视为最新，清掉旧的失败标记（如 APK 升级后遗留）
+      if (cmpVer(m.version, cur.version) <= 0) {
+        clearFail();
+        if (opts.manual) XDY.toast('已经是最新版本 v' + cur.version);
+        return { status: 'latest', version: cur.version };
+      }
       if (m.version === failedVersion()) {
         if (opts.manual) XDY.toast('v' + m.version + ' 更新包异常，已跳过');
         return { status: 'skipped', version: m.version };
       }
-      if (cmpVer(m.version, cur.version) <= 0) {
-        if (opts.manual) XDY.toast('已经是最新版本 v' + cur.version);
-        return { status: 'latest', version: cur.version };
-      }
       if (opts.manual) XDY.toast('发现新版本 v' + m.version + '，正在下载…');
-      return downloadBundle(found).then(function (rec) {
+      var prevP = (window.XDY_HOT && window.XDY_HOT.get) ? window.XDY_HOT.get().catch(function () { return null; }) : Promise.resolve(null);
+      return prevP.then(function (prev) { return downloadBundle(found, prev); }).then(function (rec) {
         if (!window.XDY_HOT) throw new Error('hot store unavailable');
         return window.XDY_HOT.put(rec).then(function () {
           XDY.log('hot_downloaded', { from: cur.version, to: rec.version });

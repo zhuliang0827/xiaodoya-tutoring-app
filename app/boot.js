@@ -39,7 +39,18 @@
     'updater.js',
     'app.js'
   ];
-  window.XDY_BOOT = { files: FILES, source: 'apk', activeVersion: null, hotVersion: null };
+  // 壳版本（= APK 内置 version.js 的版本；每次出 APK 需同步修改）
+  var SHELL_VERSION = '3.1.1';
+  function cmpVer(a, b) {
+    var x = String(a || '0').split('-')[0].split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    var y = String(b || '0').split('-')[0].split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var d = (x[i] || 0) - (y[i] || 0);
+      if (d) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+  window.XDY_BOOT = { files: FILES, shellVersion: SHELL_VERSION, source: 'apk', activeVersion: null, hotVersion: null };
   window.__XDY_READY = false;
 
   /* ---- IndexedDB 热更包存储 ---- */
@@ -141,6 +152,8 @@
   function boot() {
     idbGet().then(function (rec) {
       if (rec && rec.version && rec.files) {
+        // APK 升级后，旧的热更包版本可能低于或等于壳版本：弃用并从 APK 内置资源启动
+        if (cmpVer(rec.version, SHELL_VERSION) <= 0) { idbDel(); loadLocal(); return; }
         if (rec.version === failedVersion()) { idbDel(); loadLocal(); return; }
         loadHot(rec);
         return;
