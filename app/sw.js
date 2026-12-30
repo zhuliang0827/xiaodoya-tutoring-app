@@ -1,13 +1,14 @@
 /* PWA 预览用缓存 */
-const CACHE = 'xiaodoya-v3.1-preview-1';
+const CACHE = 'xiaodoya-v4.0-preview-1';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './styles/tokens.css',
   './data/curriculum/meta.js', './data/curriculum/topics.js', './data/curriculum/questions.js',
-  './data/sync/meta.js', './data/sync/lessons.js',
-  './boot.js', './version.js', './updater.js', './core.js', './app.js',
+  './data/sync/meta.js', './data/extra/packs.js',
+  './boot.js', './version.js', './updater.js', './extra.js', './core.js', './load.js', './app.js',
   './pages/onboarding.js', './pages/today.js', './pages/textbook.js', './pages/topic.js',
-  './pages/practice.js', './pages/wrong.js', './pages/report.js', './pages/about.js', './pages/lesson.js',
+  './pages/practice.js', './pages/wrong.js', './pages/report.js', './pages/exam.js', './pages/parent.js',
+  './pages/about.js', './pages/lesson.js',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './assets/fonts/zcool-kuaile-subset.ttf', './assets/fonts/outfit-bold-subset.ttf', './assets/fonts/outfit-semibold-subset.ttf'
 ];

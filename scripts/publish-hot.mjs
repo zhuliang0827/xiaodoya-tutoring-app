@@ -17,8 +17,10 @@ const HOT_FILES = [
   'data/curriculum/topics.js',
   'data/curriculum/questions.js',
   'data/sync/meta.js',
-  'data/sync/lessons.js',
+  'extra.js',
+  'data/extra/packs.js',
   'core.js',
+  'load.js',
   'pages/onboarding.js',
   'pages/today.js',
   'pages/textbook.js',
@@ -26,11 +28,19 @@ const HOT_FILES = [
   'pages/practice.js',
   'pages/wrong.js',
   'pages/report.js',
+  'pages/exam.js',
+  'pages/parent.js',
   'pages/about.js',
   'pages/lesson.js',
   'updater.js',
   'app.js'
 ];
+// 分册数据（懒加载）：app/data/sync/vol/*.js 自动纳入热更包
+const VOL_DIR = path.join(APP, 'data/sync/vol');
+const VOL_FILES = fs.existsSync(VOL_DIR)
+  ? fs.readdirSync(VOL_DIR).filter((f) => f.endsWith('.js')).sort().map((f) => 'data/sync/vol/' + f)
+  : [];
+const ALL_FILES = HOT_FILES.concat(VOL_FILES);
 
 function arg(name) {
   const i = process.argv.indexOf('--' + name);
@@ -70,7 +80,7 @@ const outVerDir = path.join(outDir, 'v', version);
 fs.mkdirSync(outVerDir, { recursive: true });
 
 const files = {};
-for (const rel of HOT_FILES) {
+for (const rel of ALL_FILES) {
   const src = path.join(APP, rel);
   if (!fs.existsSync(src)) fail('缺少文件：app/' + rel);
   let buf = fs.readFileSync(src);
@@ -93,5 +103,5 @@ fs.writeFileSync(hotJsonPath, JSON.stringify(manifest, null, 2) + '\n');
 
 const total = Object.values(files).reduce((n, f) => n + f.size, 0);
 console.log(`published hot bundle v${version} (base app v${pkg.version})`);
-console.log(`files: ${HOT_FILES.length}, total ${(total / 1024).toFixed(0)} KB -> ${outDir}`);
+console.log(`files: ${ALL_FILES.length} (vol ${VOL_FILES.length}), total ${(total / 1024).toFixed(0)} KB -> ${outDir}`);
 console.log('next: git -C "' + outDir + '" add -A && git -C "' + outDir + '" commit -m "hot ' + version + '" && git -C "' + outDir + '" push');

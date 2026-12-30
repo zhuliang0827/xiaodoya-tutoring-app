@@ -7,6 +7,14 @@
     render: function (ctx) {
       var lid = ctx.params.id;
       var l = lid ? XDY.sync.lesson(lid) : null;
+      if (!l && lid && XDY.load && XDY.load.volumeOfLesson) {
+        var needVol = XDY.load.volumeOfLesson(lid);
+        if (needVol && !XDY.sync.loaded(needVol)) {
+          return XDY.subHeader('课本同步练') +
+            "<div class='card empty-state col lesson-loading'><div class='t-display t-26'>正在加载这一课…</div>" +
+            "<div class='t-meta'>题目较多，稍等片刻。</div></div>";
+        }
+      }
       if (!l) {
         return XDY.subHeader('课本同步练') +
           "<div class='card empty-state col'><div class='t-display t-26'>找不到这一课</div>" +
@@ -48,6 +56,16 @@
 
     bind: function (root, ctx) {
       var lid = ctx.params.id;
+      if (lid && !XDY.sync.lesson(lid) && XDY.load && XDY.load.volumeOfLesson) {
+        var needVol = XDY.load.volumeOfLesson(lid);
+        if (needVol && !XDY.sync.loaded(needVol)) {
+          XDY.load.volume(needVol).then(function (ok) {
+            if (ok) XDY.render();
+            else XDY.toast('这一课的题目加载失败，检查网络后重试');
+          });
+          return;
+        }
+      }
       var start = root.querySelector('#start-sync');
       if (start) start.addEventListener('click', function () {
         XDY.view.practiceInit = { mode: 'sync', lessonId: lid };

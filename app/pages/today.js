@@ -43,6 +43,50 @@
           "</section>";
       }
 
+      /* 今日计划：到期错题 → 到期知识点 → 新学 → 课外拓展 → 考核 */
+      var plan = ctx.plan || { dueWrong: [], dueTopics: [], nextLearn: null };
+      var limit = (ctx.settings || XDY.parent.get(c.id)).dailyLimitMin;
+      var xw = XDY.exam.current(c.id, 'week');
+      var xm = XDY.exam.current(c.id, 'month');
+      function examLine(label, rec) {
+        if (!rec) return label + ' · 未开始';
+        if (rec.status === 'done') {
+          var total = (rec.qs || []).length || rec.total || 1;
+          return label + ' · 已完成 ' + Math.round((rec.score || 0) / total * 100) + '%';
+        }
+        return label + ' · 进行中 ' + Object.keys(rec.answers || {}).length + '/' + (rec.qs || []).length;
+      }
+      h += "<div class='row between section-title'><div class='row' style='gap:8px'>" +
+        "<span class='t-display t-22'>今日计划</span>" + XDY.svg.underline('#23A094') + '</div>' +
+        "<span class='t-muted'>" + (limit ? '每日上限 ' + limit + ' 分钟' : '不限时长') + '</span></div>';
+      h += "<section class='card plan-card col' aria-label='今日计划'>" +
+        "<button class='plan-row' data-plan='review'>" +
+        "<span class='plan-dot " + (plan.dueWrong.length ? 'todo' : 'done') + "'></span>" +
+        "<span class='col grow' style='text-align:left;gap:2px'><span class='t-body' style='font-weight:700'>错题复习</span>" +
+        "<span class='t-muted'>" + (plan.dueWrong.length ? plan.dueWrong.length + ' 道到期，先做错题' : '今天没有到期错题') + '</span></span>' +
+        "<span class='t-meta'>" + (plan.dueWrong.length ? '去复习 →' : '') + '</span></button>' +
+        "<button class='plan-row' data-plan='due'>" +
+        "<span class='plan-dot " + (plan.dueTopics.length ? 'todo' : 'done') + "'></span>" +
+        "<span class='col grow' style='text-align:left;gap:2px'><span class='t-body' style='font-weight:700'>知识点复习</span>" +
+        "<span class='t-muted'>" + (plan.dueTopics.length ? plan.dueTopics.length + ' 个到期：' + XDY.esc(plan.dueTopics.slice(0, 2).map(function (x) { return x.topic.name; }).join('、')) : '今天没有到期知识点') + '</span></span>' +
+        "<span class='t-meta'>" + (plan.dueTopics.length ? '去复习 →' : '') + '</span></button>' +
+        "<button class='plan-row' data-plan='learn'>" +
+        "<span class='plan-dot " + (plan.nextLearn ? 'todo' : 'done') + "'></span>" +
+        "<span class='col grow' style='text-align:left;gap:2px'><span class='t-body' style='font-weight:700'>新学知识点</span>" +
+        "<span class='t-muted'>" + (plan.nextLearn ? XDY.esc(plan.nextLearn.topic.name) : '这一册都学完啦') + '</span></span>' +
+        "<span class='t-meta'>" + (plan.nextLearn ? '去学习 →' : '') + '</span></button>' +
+        "<button class='plan-row' data-plan='extra'>" +
+        "<span class='plan-dot todo'></span>" +
+        "<span class='col grow' style='text-align:left;gap:2px'><span class='t-body' style='font-weight:700'>课外拓展</span>" +
+        "<span class='t-muted'>10 题：口算 + 语文英语 + 跨册挑战</span></span>" +
+        "<span class='t-meta'>去练习 →</span></button>" +
+        "<button class='plan-row' data-plan='exam'>" +
+        "<span class='plan-dot " + (xw && xw.status === 'done' ? 'done' : 'todo') + "'></span>" +
+        "<span class='col grow' style='text-align:left;gap:2px'><span class='t-body' style='font-weight:700'>考核</span>" +
+        "<span class='t-muted'>" + examLine('周考', xw) + '；' + examLine('月考', xm) + '</span></span>' +
+        "<span class='t-meta'>去考核 →</span></button>" +
+        '</section>';
+
       /* 本学期掌握情况 */
       h += "<div class='row between section-title'><div class='row' style='gap:8px'>" +
         "<span class='t-display t-22'>本学期掌握情况</span>" + XDY.svg.underline('#FF90E8') + '</div>' +
@@ -85,6 +129,28 @@
       if (book) book.addEventListener('click', function () { XDY.go('textbook'); });
       root.querySelectorAll('[data-goto-book]').forEach(function (btn) {
         btn.addEventListener('click', function () { XDY.go('textbook', btn.getAttribute('data-goto-book')); });
+      });
+      root.querySelectorAll('[data-plan]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var kind = btn.getAttribute('data-plan');
+          var plan = ctx.plan || { dueWrong: [], dueTopics: [], nextLearn: null };
+          if (kind === 'review') {
+            if (!plan.dueWrong.length) { XDY.toast('今天没有到期错题'); return; }
+            XDY.view.practiceInit = { mode: 'review', qids: plan.dueWrong.slice(0, 5).map(function (w) { return w.qid; }) };
+            XDY.go('practice', 'review');
+          } else if (kind === 'due') {
+            if (!plan.dueTopics.length) { XDY.toast('今天没有到期的知识点'); return; }
+            XDY.go('practice', plan.dueTopics[0].id);
+          } else if (kind === 'learn') {
+            if (!plan.nextLearn) { XDY.toast('这一册的知识点都学完啦'); return; }
+            XDY.go('topic', plan.nextLearn.topic.id);
+          } else if (kind === 'extra') {
+            XDY.view.practiceInit = { seed: String(Date.now()) + ':' + ctx.child.id };
+            XDY.go('practice', 'extra');
+          } else if (kind === 'exam') {
+            XDY.go('exam');
+          }
+        });
       });
 
       var checkin = root.querySelector('#checkin-btn');

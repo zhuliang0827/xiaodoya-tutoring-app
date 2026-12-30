@@ -38,9 +38,15 @@
 
       /* 单元列表 */
       var syncVol = XDY.sync ? XDY.sync.volume(cur.volume.id) : null;
+      var syncPending = !!(syncVol && XDY.sync && !XDY.sync.loaded(cur.volume.id));
+      if (syncPending) {
+        var failed = book._syncFail === cur.volume.id;
+        h += "<div class='card empty-state col sync-loading' style='padding:12px'>" +
+          "<div class='t-meta'>" + (failed ? '本册同步练加载失败，检查网络后重新进入本页' : '正在加载本册同步练…') + '</div></div>';
+      }
       var syncByUnit = {};
       var syncExtra = [];
-      if (syncVol) {
+      if (syncVol && !syncPending) {
         (syncVol.units || []).forEach(function (g) { syncByUnit[g.unitId] = g.lessons || []; });
         syncExtra = syncVol.extraUnits || [];
       }
@@ -117,6 +123,17 @@
     bind: function (root, ctx) {
       var cur = currentVolume(ctx);
       var book = XDY.view.book;
+
+      // 按册懒加载：进入未加载的册次时异步加载 data/sync/vol/<vid>.js，完成后重绘
+      var sv = XDY.sync ? XDY.sync.volume(cur.volume.id) : null;
+      if (sv && !XDY.sync.loaded(cur.volume.id) && XDY.load && book._loading !== cur.volume.id && book._syncFail !== cur.volume.id) {
+        book._loading = cur.volume.id;
+        XDY.load.volume(cur.volume.id).then(function (ok) {
+          book._loading = null;
+          if (ok) { book._syncFail = null; XDY.render(); }
+          else { book._syncFail = cur.volume.id; XDY.render(); }
+        });
+      }
 
       root.querySelectorAll('[data-subject]').forEach(function (btn) {
         btn.addEventListener('click', function () {

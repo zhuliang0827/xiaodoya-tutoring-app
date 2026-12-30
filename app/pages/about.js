@@ -122,6 +122,11 @@
       var stats = ctx.stats || {};
       var h = XDY.subHeader('关于与数据来源');
 
+      h += "<button class='card pressable entry-card row between' id='goto-parent' style='width:100%;text-align:left;margin-bottom:8px'>" +
+        "<span class='row' style='gap:8px'><span class='badge soon'>家长</span>" +
+        "<span class='t-body' style='font-weight:700'>家长中心</span></span>" +
+        "<span class='t-body' style='font-weight:600'>进入 →</span></button>";
+
       h += "<section class='card info-card col'>" +
         "<div class='row between'><span class='t-title'>学习数据来源</span><span class='badge'>CC BY-NC 4.0</span></div>" +
         "<div class='about-name t-display t-22'>" + XDY.esc(src.name || 'cn-math-taxonomy') + '</div>' +
@@ -203,6 +208,10 @@
     },
 
     bind: function (root, ctx) {
+      var gp = root.querySelector('#goto-parent');
+      if (gp) gp.addEventListener('click', function () {
+        XDY.parentGate('进入家长中心需要验证', function () { XDY.go('parent'); });
+      });
       root.querySelectorAll('[data-edit]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var id = btn.getAttribute('data-edit');

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """聪聪学堂同步练习 → 小豆芽 App 数据包
 输入：data-src/congcong/<asset>/books/<bookId>/{outline.json,lessons/*.json}
-输出：app/data/sync/meta.js、app/data/sync/lessons.js、scripts/ingest/sync-report.json
+输出：app/data/sync/meta.js、app/data/sync/vol/<vid>.js（按册拆分，App 懒加载）、scripts/ingest/sync-report.json
 """
 import json, glob, os, re, sys, time
 
@@ -198,17 +198,27 @@ def build():
         'volumes': sync_volumes
     }
     os.makedirs(OUT_DIR, exist_ok=True)
+    vol_dir = os.path.join(OUT_DIR, 'vol')
+    os.makedirs(vol_dir, exist_ok=True)
+    for fn in os.listdir(vol_dir):
+        if fn.endswith('.js'):
+            os.remove(os.path.join(vol_dir, fn))
     banner = '/* 由 scripts/ingest/build-sync.py 自动生成，勿手改。来源：聪聪学堂（AI 学习资料仅限非商业使用） */\n'
     open(os.path.join(OUT_DIR, 'meta.js'), 'w', encoding='utf-8').write(banner + 'window.XDY_SYNC_META = ' + json.dumps(meta_obj, ensure_ascii=False, separators=(',', ':')) + ';\n')
-    open(os.path.join(OUT_DIR, 'lessons.js'), 'w', encoding='utf-8').write(banner + 'window.XDY_SYNC_LESSONS = ' + json.dumps(lessons_out, ensure_ascii=False, separators=(',', ':')) + ';\n')
+    by_vol = {}
+    for lid, l in lessons_out.items():
+        by_vol.setdefault(l['volumeId'], {})[lid] = l
+    for vid, obj in by_vol.items():
+        body = (banner + 'window.XDY_SYNC_VOL = window.XDY_SYNC_VOL || {};\n'
+                + 'window.XDY_SYNC_VOL[' + json.dumps(vid) + '] = ' + json.dumps(obj, ensure_ascii=False, separators=(',', ':')) + ';\n')
+        open(os.path.join(vol_dir, vid + '.js'), 'w', encoding='utf-8').write(body)
     rep = {'generatedAt': meta_obj['generatedAt'], 'totals': total, 'missing': report['missing'], 'skippedQuestions': report['skipped_questions'], 'volumes': report['volumes']}
     json.dump(rep, open(os.path.join(ROOT, 'scripts', 'ingest', 'sync-report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('sync:', json.dumps(total, ensure_ascii=False))
     if report['missing']:
         print('missing:', ', '.join(report['missing']))
-    for fn in ('meta.js', 'lessons.js'):
-        p = os.path.join(OUT_DIR, fn)
-        print(fn, round(os.path.getsize(p) / 1024), 'KB')
+    print('meta.js', round(os.path.getsize(os.path.join(OUT_DIR, 'meta.js')) / 1024), 'KB')
+    print('vol/*.js', len(by_vol), 'files,', round(sum(os.path.getsize(os.path.join(vol_dir, f)) for f in os.listdir(vol_dir)) / 1024), 'KB')
 
 
 if __name__ == '__main__':

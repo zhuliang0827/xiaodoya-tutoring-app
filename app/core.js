@@ -3,7 +3,7 @@
   'use strict';
 
   var PREFIX = 'xiaodoya:v3:';
-  var XDY = window.XDY = {};
+  var XDY = window.XDY = window.XDY || {};
   XDY.VERSION = window.XDY_VERSION || '3.0.1';
 
   /* ---------- SVG ---------- */
@@ -120,9 +120,9 @@
   var TOPICS = window.XDY_TOPICS || {};
   var QUESTIONS = window.XDY_QUESTIONS || {};
   var SYNC_META = window.XDY_SYNC_META || null;
-  var SYNC_LESSONS = window.XDY_SYNC_LESSONS || {};
   var volumeIndex = {};
   var topicIndex = {}; // qid -> { q, topicId }
+  var packIndex = {}; // 静态拓展题 qid -> { q, topicId }
   META.subjects.forEach(function (s) {
     s.volumes.forEach(function (v) {
       volumeIndex[v.id] = { volume: v, subject: s };
@@ -131,19 +131,65 @@
   Object.keys(QUESTIONS).forEach(function (tid) {
     QUESTIONS[tid].forEach(function (q) { topicIndex[q.id] = { q: q, topicId: tid }; });
   });
-  Object.keys(SYNC_LESSONS).forEach(function (lid) {
-    var lesson = SYNC_LESSONS[lid];
-    (lesson.questions || []).forEach(function (q) { topicIndex[q.id] = { q: q, topicId: 'sync:' + lid, sync: lid }; });
-  });
+  (function indexPacks() {
+    var packs = window.XDY_EXTRA_PACKS || {};
+    Object.keys(packs).forEach(function (sid) {
+      (packs[sid] || []).forEach(function (raw) {
+        var q = Object.assign({}, raw);
+        q.id = raw.id.indexOf('extra:') === 0 ? raw.id : 'extra:' + raw.id;
+        q.subject = sid;
+        q.pool = 'extra';
+        var tid = 'extra:' + sid + ':' + q.skill;
+        q.topicId = tid;
+        packIndex[q.id] = { q: q, topicId: tid };
+      });
+    });
+  })();
+  function indexSync() {
+    var lessons = window.XDY_SYNC_LESSONS || {};
+    Object.keys(lessons).forEach(function (lid) {
+      var lesson = lessons[lid];
+      (lesson.questions || []).forEach(function (q) { topicIndex[q.id] = { q: q, topicId: 'sync:' + lid, sync: lid }; });
+    });
+  }
+  indexSync();
 
   function syncPseudoTopic(lessonId) {
-    var l = SYNC_LESSONS[lessonId];
+    var l = (window.XDY_SYNC_LESSONS || {})[lessonId];
     if (!l) return null;
     return {
       id: 'sync:' + lessonId, subject: l.subject, name: l.title,
       chapter: '课本同步练 · ' + (l.unitTitle || '') + (l.kind === 'exam' ? '（单元挑战）' : ''),
       pseudo: true, lessonId: lessonId
     };
+  }
+
+  var EXAM_SUBJECTS = { chinese: '语文', math: '数学', english: '英语', mixed: '综合' };
+
+  function extraPseudoTopic(id) {
+    var rest = id.slice(6);
+    var parts = rest.split(':');
+    if (parts.length >= 2) {
+      return { id: id, subject: parts[0], name: parts.slice(1).join(':') + '（课外）', chapter: '课外拓展', pseudo: true };
+    }
+    var sk = (XDY.extra && XDY.extra.SKILLS && XDY.extra.SKILLS[parts[0]]) || null;
+    return { id: id, subject: sk ? sk.subject : 'math', name: sk ? sk.name : '课外拓展', chapter: '课外拓展 · 口算与计算', pseudo: true };
+  }
+
+  function examPseudoTopic(id) {
+    return { id: id, subject: 'mixed', name: '考核', chapter: '周考 / 月考', pseudo: true };
+  }
+
+  function genQuestion(qid) {
+    // gen:<skill>:<seed...>
+    var rest = qid.slice(4);
+    var i = rest.indexOf(':');
+    if (i < 0) return null;
+    var skill = rest.slice(0, i), seed = rest.slice(i + 1);
+    if (!XDY.extra) return null;
+    var q = XDY.extra.generate(skill, seed);
+    if (!q) return null;
+    return { q: q, topicId: 'extra:' + skill };
   }
 
   XDY.data = {
@@ -164,25 +210,83 @@
       return null;
     },
     topic: function (id) {
-      if (typeof id === 'string' && id.indexOf('sync:') === 0) return syncPseudoTopic(id.slice(5));
+      if (typeof id !== 'string') return null;
+      if (id.indexOf('sync:') === 0) return syncPseudoTopic(id.slice(5));
+      if (id.indexOf('extra:') === 0) return extraPseudoTopic(id);
+      if (id.indexOf('exam:') === 0) return examPseudoTopic(id);
       return TOPICS[id] || null;
     },
-    questions: function (topicId) { return QUESTIONS[topicId] || []; },
-    questionById: function (qid) { return topicIndex[qid] || null; },
+    questions: function (topicId) {
+      if (typeof topicId === 'string' && topicId.indexOf('extra:') === 0) {
+        var out = [];
+        Object.keys(packIndex).forEach(function (k) { if (packIndex[k].topicId === topicId) out.push(packIndex[k].q); });
+        if (out.length) return out;
+        var parts = topicId.slice(6).split(':');
+        var skill = parts.length >= 2 ? null : parts[0];
+        if (skill && XDY.extra && XDY.extra.SKILLS[skill]) {
+          for (var i = 0; i < 4; i++) {
+            var q = XDY.extra.generate(skill, topicId + ':' + i);
+            if (q) out.push(q);
+          }
+        }
+        return out;
+      }
+      return QUESTIONS[topicId] || [];
+    },
+    questionById: function (qid) {
+      if (topicIndex[qid]) return topicIndex[qid];
+      if (packIndex[qid]) return packIndex[qid];
+      if (typeof qid === 'string' && qid.indexOf('gen:') === 0) return genQuestion(qid);
+      return null;
+    },
+    // 在已加载数据里查题（含考卷内嵌题）
+    findQuestion: function (state, qid) {
+      var ref = this.questionById(qid);
+      if (ref) return ref;
+      if (state && state.exams) {
+        var keys = Object.keys(state.exams);
+        for (var i = 0; i < keys.length; i++) {
+          var ex = state.exams[keys[i]];
+          if (!ex || !ex.qs) continue;
+          for (var k = 0; k < ex.qs.length; k++) {
+            if (ex.qs[k] && ex.qs[k].id === qid) return { q: ex.qs[k], topicId: 'exam:' + keys[i], exam: keys[i] };
+          }
+        }
+      }
+      return null;
+    },
     volumeTopics: function (vol) {
       var out = [];
       vol.units.forEach(function (u) {
         u.topics.forEach(function (tid) { if (TOPICS[tid]) out.push(TOPICS[tid]); });
       });
       return out;
-    }
+    },
+    reindexSync: function () { indexSync(); }
   };
 
   XDY.sync = {
     meta: SYNC_META,
     stats: SYNC_META ? SYNC_META.stats : null,
-    lesson: function (id) { return SYNC_LESSONS[id] || null; },
-    volume: function (vid) { return SYNC_META && SYNC_META.volumes ? (SYNC_META.volumes[vid] || null) : null; }
+    lesson: function (id) { return (window.XDY_SYNC_LESSONS || {})[id] || null; },
+    volume: function (vid) { return SYNC_META && SYNC_META.volumes ? (SYNC_META.volumes[vid] || null) : null; },
+    // 按册热加载后由 load.js 调用：合并数据并重建索引
+    attach: function (obj) {
+      window.XDY_SYNC_LESSONS = window.XDY_SYNC_LESSONS || {};
+      Object.keys(obj || {}).forEach(function (k) { window.XDY_SYNC_LESSONS[k] = obj[k]; });
+      indexSync();
+    },
+    loaded: function (vid) {
+      if (!SYNC_META || !SYNC_META.volumes || !SYNC_META.volumes[vid]) return true;
+      var g = SYNC_META.volumes[vid];
+      var lesson = window.XDY_SYNC_LESSONS || {};
+      var groups = (g.units || []);
+      for (var i = 0; i < groups.length; i++) {
+        var ls = groups[i].lessons || [];
+        for (var k = 0; k < ls.length; k++) if (!lesson[ls[k].id]) return false;
+      }
+      return true;
+    }
   };
 
   /* ---------- 档案 ---------- */
@@ -208,27 +312,99 @@
   };
 
   /* ---------- 学习状态（带版本号与迁移） ---------- */
-  var STATE_VERSION = 3;
-  var EMPTY_STATE = { schemaVersion: STATE_VERSION, topics: {}, wrong: {}, days: {}, checkin: { last: '', streak: 0 } };
+  var STATE_VERSION = 5;
+  var HALF_LIVES = [3, 7, 21, 60];
+  var DIFF_W = { basic: 0.8, standard: 1, advanced: 1.2, challenge: 1.5 };
+  var MASTERY = { gain: 0.35, lose: 0.45, thresh: 0.8, minN: 4, hintFactor: 0.6 };
+  var SRS_INTERVALS = [1, 3, 7, 16, 35, 75];
   XDY.STATE_VERSION = STATE_VERSION;
+  XDY.HALF_LIVES = HALF_LIVES;
+  XDY.MASTERY = MASTERY;
+  XDY.SRS_INTERVALS = SRS_INTERVALS;
 
-  function emptyState() { return JSON.parse(JSON.stringify(EMPTY_STATE)); }
+  function emptyState() {
+    return {
+      schemaVersion: STATE_VERSION,
+      topics: {}, questions: {}, wrong: {}, days: {}, checkin: { last: '', streak: 0 },
+      exams: {}, reports: [], errlog: [], open: [],
+      settings: { dailyLimitMin: 20, restEveryMin: 20 }
+    };
+  }
+
+  function addDays(key, n) {
+    var p = String(key).split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    d.setDate(d.getDate() + n);
+    return XDY.keyOf(d);
+  }
+  function dateKeyOf(ts) {
+    if (!ts) return '';
+    return XDY.keyOf(new Date(ts));
+  }
+  XDY.addDays = addDays;
 
   // 返回 null=无法识别；{tooNew:true}=来自更高版本；否则返回规范化后的状态
   function normalizeState(raw) {
     if (!raw || typeof raw !== 'object') return null;
     var v = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1;
     if (v > STATE_VERSION) return { tooNew: true, raw: raw, version: v };
-    // v1 → v3：字段名未变，只补齐缺失字段；后续版本升级在此按 v 逐级迁移
     var s = raw;
+    var today = XDY.todayKey();
+    // ---- v1 → v3：补齐基础字段 ----
     s.topics = s.topics && typeof s.topics === 'object' ? s.topics : {};
     s.wrong = s.wrong && typeof s.wrong === 'object' ? s.wrong : {};
     s.days = s.days && typeof s.days === 'object' ? s.days : {};
     if (!s.checkin || typeof s.checkin !== 'object') s.checkin = { last: '', streak: 0 };
     if (typeof s.checkin.streak !== 'number') s.checkin.streak = 0;
     if (typeof s.checkin.last !== 'string') s.checkin.last = '';
+    // ---- v3 → v5：能力模型、SRS、考核、报错、时长 ----
+    if (v < 5) {
+      s.questions = s.questions && typeof s.questions === 'object' ? s.questions : {};
+      s.exams = s.exams && typeof s.exams === 'object' ? s.exams : {};
+      s.reports = Array.isArray(s.reports) ? s.reports : [];
+      s.errlog = Array.isArray(s.errlog) ? s.errlog : [];
+      s.open = Array.isArray(s.open) ? s.open : [];
+      if (!s.settings || typeof s.settings !== 'object') s.settings = { dailyLimitMin: 20, restEveryMin: 20 };
+      if (typeof s.settings.dailyLimitMin !== 'number') s.settings.dailyLimitMin = 20;
+      if (typeof s.settings.restEveryMin !== 'number') s.settings.restEveryMin = 20;
+      Object.keys(s.days).forEach(function (k) {
+        var d = s.days[k];
+        if (!d || typeof d !== 'object') return;
+        if (typeof d.ms !== 'number') d.ms = 0;
+        if (typeof d.hint !== 'number') d.hint = 0;
+      });
+      Object.keys(s.topics).forEach(function (tid) {
+        var t = s.topics[tid];
+        if (!t || typeof t !== 'object') return;
+        var ok = Number(t.ok) || 0, bad = Number(t.bad) || 0;
+        if (typeof t.p !== 'number') t.p = ok >= 2 ? 0.86 : ok >= 1 ? 0.58 : bad > 0 ? 0.28 : 0.3;
+        if (typeof t.n !== 'number') t.n = ok + bad;
+        if (typeof t.lv !== 'number') t.lv = ok >= 2 ? 1 : 0;
+        if (typeof t.halfLife !== 'number') t.halfLife = HALF_LIVES[Math.min(t.lv, 3)];
+        if (typeof t.due !== 'string') t.due = t.lv > 0 ? addDays(dateKeyOf(t.t) || today, t.halfLife) : '';
+      });
+      Object.keys(s.wrong).forEach(function (qid) {
+        var w = s.wrong[qid];
+        if (!w || typeof w !== 'object') return;
+        if (typeof w.reps !== 'number') w.reps = Number(w.c) || 0;
+        if (typeof w.ease !== 'number') w.ease = 2.5;
+        if (typeof w.due !== 'string') w.due = today;
+        if (typeof w.lapses !== 'number') w.lapses = Number(w.n) || 1;
+      });
+    }
     s.schemaVersion = STATE_VERSION;
     return s;
+  }
+
+  function snapshotSave(childId, s) {
+    try {
+      var now = Date.now();
+      var last = XDY.state._lastSnap && XDY.state._lastSnap[childId];
+      if (last && now - last < 60000) return;
+      XDY.state._lastSnap = XDY.state._lastSnap || {};
+      XDY.state._lastSnap[childId] = now;
+      XDY.snapshots.save(childId, s);
+    } catch (e) {}
   }
 
   XDY.state = {
@@ -248,6 +424,38 @@
     save: function (childId, s) {
       if (s && typeof s === 'object') s.schemaVersion = STATE_VERSION;
       XDY.store.set('state:' + childId, s);
+      snapshotSave(childId, s);
+    }
+  };
+
+  /* ---------- 自动快照（防误删/损坏，保留最近 5 份） ---------- */
+  XDY.snapshots = {
+    save: function (childId, state) {
+      try {
+        var ts = Date.now();
+        var idxKey = 'snaps:' + childId;
+        var arr = XDY.store.get(idxKey, []);
+        arr = arr.filter(function (x) { return ts - x > 60000; });
+        arr.push(ts);
+        while (arr.length > 5) {
+          var drop = arr.shift();
+          XDY.store.remove('snap:' + childId + ':' + drop);
+        }
+        XDY.store.set('snap:' + childId + ':' + ts, JSON.parse(JSON.stringify(state)));
+        XDY.store.set(idxKey, arr);
+      } catch (e) {}
+    },
+    list: function (childId) {
+      var arr = XDY.store.get('snaps:' + childId, []);
+      return arr.slice().sort(function (a, b) { return b - a; }).map(function (ts) {
+        return { ts: ts, at: new Date(ts).toISOString().slice(0, 16).replace('T', ' ') };
+      });
+    },
+    restore: function (childId, ts) {
+      var snap = XDY.store.get('snap:' + childId + ':' + ts, null);
+      if (!snap) return false;
+      XDY.store.set('state:' + childId, snap);
+      return true;
     }
   };
 
@@ -309,44 +517,111 @@
   };
 
   /* ---------- 学习状态 ---------- */
+  function pEff(t, now) {
+    var p = typeof t.p === 'number' ? t.p : 0.3;
+    if (!t.t) return p;
+    var days = Math.max(0, (now - t.t) / 86400000);
+    var hl = t.halfLife || HALF_LIVES[Math.min(t.lv || 0, 3)];
+    return p * Math.pow(0.5, days / hl);
+  }
+  XDY.pEff = pEff;
+
   XDY.topicStatus = function (state, topicId) {
     var t = state.topics[topicId];
     if (!t) return 'u';
-    return t.ok >= 2 ? 'm' : 'l';
+    var n = t.n != null ? t.n : ((t.ok || 0) + (t.bad || 0));
+    if (!n) return 'u';
+    var p = pEff(t, Date.now());
+    return (p >= MASTERY.thresh && n >= MASTERY.minN) ? 'm' : 'l';
   };
 
-  XDY.recordAnswer = function (childId, topicId, qid, correct) {
+  XDY.recordAnswer = function (childId, topicId, qid, correct, opts) {
+    opts = opts || {};
     var st = XDY.state.get(childId);
-    var tp = st.topics[topicId] || (st.topics[topicId] = { ok: 0, bad: 0, st: 'l', t: 0 });
-    var dayKey = XDY.todayKey();
-    var day = st.days[dayKey] || (st.days[dayKey] = { q: 0, ok: 0 });
+    var today = XDY.todayKey();
+    var w = DIFF_W[opts.difficulty] || 1;
+    var tp = st.topics[topicId] || (st.topics[topicId] = { p: 0.3, n: 0, ok: 0, bad: 0, st: 'u', t: 0, lv: 0, halfLife: HALF_LIVES[0], due: '' });
+    if (typeof tp.p !== 'number') tp.p = 0.3;
+    if (typeof tp.lv !== 'number') tp.lv = 0;
+    tp.n = (tp.n || 0) + 1;
+    var day = st.days[today] || (st.days[today] = { q: 0, ok: 0, ms: 0, hint: 0 });
+    if (typeof day.ms !== 'number') day.ms = 0;
+    if (typeof day.hint !== 'number') day.hint = 0;
     day.q += 1;
+    if (opts.ms) day.ms += opts.ms;
+    if (opts.hint) day.hint += 1;
+
     if (correct) {
       day.ok += 1;
-      tp.ok += 1; tp.bad = tp.bad; tp.st = tp.ok >= 2 ? 'm' : 'l'; tp.t = Date.now();
-      var w = st.wrong[qid];
-      if (w) {
-        w.c = (w.c || 0) + 1;
-        if (w.c >= 2) delete st.wrong[qid];
+      tp.ok = (tp.ok || 0) + 1;
+      tp.bad = tp.bad || 0;
+      var gain = GAIN_W(opts.hint);
+      tp.p = Math.min(0.99, tp.p + (1 - tp.p) * MASTERY.gain * w * gain);
+      // 到期复习答对 → 提升复习层级、顺延下次复习
+      if (tp.lv > 0 && tp.due && tp.due <= today && tp.reviewedDay !== today) {
+        tp.lv = Math.min(tp.lv + 1, 3);
+        tp.reviewedDay = today;
+        tp.halfLife = HALF_LIVES[tp.lv];
+        tp.due = addDays(today, tp.halfLife);
+      }
+      tp.st = XDY.topicStatus(st, topicId);
+      if (tp.st === 'm' && !tp.due) {
+        tp.lv = Math.max(tp.lv, 1);
+        tp.halfLife = HALF_LIVES[tp.lv];
+        tp.due = addDays(today, tp.halfLife);
+      }
+      var we = st.wrong[qid];
+      if (we) {
+        we.c = (we.c || 0) + 1;
+        we.reps = (we.reps || 0) + 1;
+        we.t = Date.now();
+        if (we.reps >= 3) {
+          delete st.wrong[qid];
+          if (st.questions) delete st.questions[qid];
+        } else {
+          var iv = SRS_INTERVALS[Math.min(we.reps, SRS_INTERVALS.length - 1)];
+          we.iv = iv;
+          we.ease = Math.min(3, (we.ease || 2.5) + 0.1);
+          we.due = addDays(today, iv);
+          if (!st.questions) st.questions = {};
+          st.questions[qid] = { ease: we.ease, iv: iv, due: we.due, reps: we.reps, lapses: we.lapses || 0, t: Date.now() };
+        }
       }
     } else {
-      tp.ok = 0; tp.bad += 1; tp.st = 'l'; tp.t = Date.now();
-      var w2 = st.wrong[qid] || (st.wrong[qid] = { n: 0, c: 0, topicId: topicId, t: 0 });
-      w2.n += 1; w2.c = 0; w2.t = Date.now();
+      tp.ok = 0;
+      tp.bad = (tp.bad || 0) + 1;
+      tp.p = Math.max(0.05, tp.p * (1 - MASTERY.lose * w));
+      var w2 = st.wrong[qid] || (st.wrong[qid] = { n: 0, c: 0, topicId: topicId, t: 0, lapses: 0 });
+      w2.n += 1; w2.c = 0; w2.topicId = topicId; w2.t = Date.now();
+      w2.lapses = (w2.lapses || 0) + 1;
+      w2.reps = 0; w2.ease = 2.5; w2.iv = 1; w2.due = addDays(today, 1);
+      if (opts.tag) w2.tag = opts.tag;
+      if (!st.questions) st.questions = {};
+      st.questions[qid] = { ease: 2.5, iv: 1, due: w2.due, reps: 0, lapses: w2.lapses, t: Date.now() };
+      if (!st.errlog) st.errlog = [];
+      st.errlog.push({ qid: qid, picked: opts.picked == null ? '' : String(opts.picked), tag: opts.tag || '', t: Date.now(), topicId: topicId });
+      if (st.errlog.length > 500) st.errlog = st.errlog.slice(-500);
     }
+    tp.st = XDY.topicStatus(st, topicId);
+    tp.t = Date.now();
     XDY.state.save(childId, st);
     return st;
   };
+
+  function GAIN_W(usedHint) { return usedHint ? MASTERY.hintFactor : 1; }
 
   XDY.wrongList = function (childId) {
     var st = XDY.state.get(childId);
     var out = [];
     Object.keys(st.wrong).forEach(function (qid) {
       var w = st.wrong[qid];
-      var ref = XDY.data.questionById(qid);
-      var topic = XDY.data.topic(w.topicId || (ref && ref.topicId));
+      var ref = XDY.data.findQuestion(st, qid);
+      var topic = XDY.data.topic((ref && ref.topicId) || w.topicId);
       if (!ref || !topic) return;
-      out.push({ qid: qid, topicId: topic.id, topic: topic, question: ref.q, n: w.n || 1, c: w.c || 0, t: w.t || 0 });
+      out.push({
+        qid: qid, topicId: topic.id, topic: topic, question: ref.q,
+        n: w.n || 1, c: w.c || 0, t: w.t || 0, due: w.due || '', tag: w.tag || '', reps: w.reps || 0
+      });
     });
     out.sort(function (a, b) { return (b.n - a.n) || (b.t - a.t); });
     return out;
@@ -355,14 +630,15 @@
   XDY.weekStats = function (childId, offset) {
     var st = XDY.state.get(childId);
     var wk = XDY.weekRange(offset);
-    var q = 0, ok = 0, mask = [];
+    var q = 0, ok = 0, ms = 0, hint = 0, mask = [];
     wk.keys.forEach(function (k) {
       var d = st.days[k];
-      if (d && d.q > 0) { q += d.q; ok += d.ok; mask.push(true); }
-      else mask.push(false);
+      if (d && d.q > 0) {
+        q += d.q; ok += d.ok; ms += d.ms || 0; hint += d.hint || 0; mask.push(true);
+      } else mask.push(false);
     });
     return {
-      week: wk, questions: q, correct: ok,
+      week: wk, questions: q, correct: ok, ms: ms, hint: hint,
       rate: q ? Math.round(ok / q * 100) : 0,
       daysActive: mask.filter(Boolean).length, mask: mask
     };
@@ -407,16 +683,12 @@
     return { learned: learned, mastered: mastered, total: total };
   };
 
-  XDY.todayTask = function (child, state) {
-    // 1) 有待复习错题 → 先复习
-    var wrong = XDY.wrongList(child.id);
-    if (wrong.length) {
-      return { kind: 'review', count: wrong.length, questions: Math.min(3, wrong.length) };
-    }
-    // 2) 依次取当天轮转科目的第一个未掌握知识点
+  /* 找下一个要学的知识点：先修（hard）未掌握时先学先修 */
+  function nextLearnTopic(child, state) {
     var subs = ['chinese', 'math', 'english'].filter(function (sid) {
       return !!XDY.data.volumeOf(sid, child.grade, child.semester);
     });
+    if (!subs.length) return null;
     var now = new Date();
     var dayIdx = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
     var start = dayIdx % subs.length;
@@ -427,11 +699,54 @@
         var unit = vol.units[u];
         for (var k = 0; k < unit.topics.length; k++) {
           var tid = unit.topics[k];
-          if (XDY.topicStatus(state, tid) !== 'm' && XDY.data.topic(tid)) {
-            return { kind: 'learn', topicId: tid, topic: XDY.data.topic(tid), unit: unit, volume: vol, subject: sid };
+          if (XDY.topicStatus(state, tid) === 'm' || !TOPICS[tid]) continue;
+          var cur = TOPICS[tid], seen = {};
+          while (cur) {
+            seen[cur.id] = 1;
+            var pre = null;
+            (cur.prereq || []).forEach(function (p) {
+              if (pre || p.s !== 'hard') return;
+              if (!TOPICS[p.id] || seen[p.id]) return;
+              if (XDY.topicStatus(state, p.id) === 'm' || !XDY.data.questions(p.id).length) return;
+              pre = TOPICS[p.id];
+            });
+            if (!pre) break;
+            cur = pre;
           }
+          return { topic: cur, unit: unit, volume: vol, subject: sid };
         }
       }
+    }
+    return null;
+  }
+
+  /* 今日学习计划：到期错题 → 到期知识点复习 → 新学 → 拓展 */
+  XDY.dailyPlan = function (child, state) {
+    var today = XDY.todayKey();
+    var wrong = XDY.wrongList(child.id);
+    var dueWrong = wrong.filter(function (w) { return !w.due || w.due <= today; });
+    var dueTopics = [];
+    Object.keys(state.topics).forEach(function (tid) {
+      if (tid.indexOf('sync:') === 0 || tid.indexOf('extra:') === 0 || tid.indexOf('exam:') === 0) return;
+      var t = state.topics[tid];
+      if (!t || !(t.lv > 0) || !t.due || t.due > today) return;
+      if (!TOPICS[tid]) return;
+      dueTopics.push({ id: tid, topic: TOPICS[tid], due: t.due, lv: t.lv });
+    });
+    return {
+      dueWrong: dueWrong,
+      dueTopics: dueTopics,
+      nextLearn: nextLearnTopic(child, state),
+      today: today
+    };
+  };
+
+  XDY.todayTask = function (child, state) {
+    var plan = XDY.dailyPlan(child, state);
+    if (plan.dueWrong.length) return { kind: 'review', count: plan.dueWrong.length, questions: Math.min(5, plan.dueWrong.length) };
+    if (plan.nextLearn) {
+      var nl = plan.nextLearn;
+      return { kind: 'learn', topicId: nl.topic.id, topic: nl.topic, unit: nl.unit, volume: nl.volume, subject: nl.subject };
     }
     return { kind: 'done' };
   };
@@ -446,6 +761,305 @@
     state.checkin = { last: today, streak: streak };
     XDY.state.save(child.id, state);
     return { done: false, streak: streak };
+  };
+
+  /* ---------- 家长设置 ---------- */
+  XDY.parent = {
+    get: function (childId) {
+      var st = XDY.state.get(childId);
+      return Object.assign({ dailyLimitMin: 20, restEveryMin: 20 }, st.settings || {});
+    },
+    set: function (childId, patch) {
+      var st = XDY.state.get(childId);
+      var s = Object.assign({ dailyLimitMin: 20, restEveryMin: 20 }, st.settings || {}, patch || {});
+      s.dailyLimitMin = Math.max(0, Math.min(180, Math.round(Number(s.dailyLimitMin) || 0)));
+      s.restEveryMin = Math.max(0, Math.min(120, Math.round(Number(s.restEveryMin) || 0)));
+      st.settings = s;
+      XDY.state.save(childId, st);
+      return s;
+    }
+  };
+
+  /* ---------- 屏幕时长与休息 ---------- */
+  XDY.time = {
+    _acc: 0, _last: 0,
+    start: function () { this._last = Date.now(); },
+    tick: function (visible) {
+      var now = Date.now();
+      if (this._last && visible !== false) {
+        var d = now - this._last;
+        if (d > 0 && d < 120000) this._acc += d;
+      }
+      this._last = now;
+      return this._acc;
+    },
+    liveMs: function (childId) {
+      var st = XDY.state.get(childId);
+      var d = st.days[XDY.todayKey()];
+      return ((d && d.ms) || 0) + this._acc;
+    },
+    blocked: function (childId) {
+      var st = XDY.state.get(childId);
+      var lim = (st.settings && st.settings.dailyLimitMin) || 0;
+      if (!lim) return false;
+      return this.liveMs(childId) >= lim * 60000;
+    },
+    flush: function (childId) {
+      this.tick();
+      if (this._acc < 1000) return;
+      var st = XDY.state.get(childId);
+      var today = XDY.todayKey();
+      var d = st.days[today] || (st.days[today] = { q: 0, ok: 0, ms: 0, hint: 0 });
+      d.ms = (d.ms || 0) + Math.round(this._acc);
+      this._acc = 0;
+      XDY.state.save(childId, st);
+    }
+  };
+
+  /* ---------- 错因标注（粗心 / 不会 / 看错 / 猜的） ---------- */
+  XDY.ERR_TAGS = [
+    { id: 'careless', name: '粗心' },
+    { id: 'unknown', name: '不会' },
+    { id: 'misread', name: '看错题' },
+    { id: 'guess', name: '猜的' }
+  ];
+  XDY.answerTag = function (childId, qid, tag) {
+    var st = XDY.state.get(childId);
+    if (st.wrong[qid]) st.wrong[qid].tag = tag;
+    var log = st.errlog || [];
+    for (var i = log.length - 1; i >= 0; i--) if (log[i].qid === qid) { log[i].tag = tag; break; }
+    XDY.state.save(childId, st);
+  };
+
+  /* ---------- 题目报错 ---------- */
+  XDY.report = {
+    add: function (childId, item) {
+      var st = XDY.state.get(childId);
+      st.reports = st.reports || [];
+      st.reports.push({ qid: item.qid || '', kind: item.kind || 'other', note: String(item.note || '').slice(0, 120), t: Date.now() });
+      if (st.reports.length > 200) st.reports = st.reports.slice(-200);
+      XDY.state.save(childId, st);
+    },
+    isFlagged: function (state, qid) {
+      var r = (state && state.reports) || [];
+      for (var i = 0; i < r.length; i++) if (r[i].qid === qid && r[i].kind === 'error') return true;
+      return false;
+    },
+    list: function (childId) {
+      var st = XDY.state.get(childId);
+      return (st.reports || []).slice().reverse();
+    },
+    clear: function (childId) {
+      var st = XDY.state.get(childId);
+      st.reports = [];
+      XDY.state.save(childId, st);
+    }
+  };
+
+  /* ---------- 开放题（家长批阅队列） ---------- */
+  XDY.open = {
+    add: function (childId, item) {
+      var st = XDY.state.get(childId);
+      st.open = st.open || [];
+      var it = {
+        id: 'o' + Date.now() + Math.floor(Math.random() * 1000),
+        qid: item.qid || '', topicId: item.topicId || '', prompt: item.prompt || '',
+        text: String(item.text || '').slice(0, 500), ref: item.ref || '',
+        t: Date.now(), status: 'pending', ok: null, comment: ''
+      };
+      st.open.push(it);
+      if (st.open.length > 100) st.open = st.open.slice(-100);
+      XDY.state.save(childId, st);
+      return it;
+    },
+    list: function (childId, status) {
+      var st = XDY.state.get(childId);
+      var arr = (st.open || []).slice().reverse();
+      if (status) arr = arr.filter(function (x) { return x.status === status; });
+      return arr;
+    },
+    grade: function (childId, id, ok, comment) {
+      var st = XDY.state.get(childId);
+      (st.open || []).forEach(function (x) {
+        if (x.id === id) { x.status = 'done'; x.ok = !!ok; x.comment = String(comment || '').slice(0, 120); x.gradedAt = Date.now(); }
+      });
+      XDY.state.save(childId, st);
+    },
+    pendingCount: function (childId) {
+      var st = XDY.state.get(childId);
+      return (st.open || []).filter(function (x) { return x.status === 'pending'; }).length;
+    }
+  };
+
+  /* ---------- 周期（周 / 月） ---------- */
+  XDY.period = {
+    weekKey: function (d) {
+      d = d || new Date();
+      var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      var day = t.getUTCDay() || 7;
+      t.setUTCDate(t.getUTCDate() + 4 - day);
+      var y = t.getUTCFullYear();
+      var yStart = new Date(Date.UTC(y, 0, 1));
+      var w = Math.ceil((((t - yStart) / 86400000) + 1) / 7);
+      return 'w:' + y + '-W' + pad(w);
+    },
+    monthKey: function (d) {
+      d = d || new Date();
+      return 'm:' + d.getFullYear() + '-' + pad(d.getMonth() + 1);
+    },
+    key: function (type, d) { return type === 'month' ? this.monthKey(d) : this.weekKey(d); },
+    range: function (key) {
+      if (key.indexOf('m:') === 0) {
+        var p = key.slice(2).split('-');
+        var y = Number(p[0]), mo = Number(p[1]) - 1;
+        return { start: new Date(y, mo, 1), end: new Date(y, mo + 1, 0) };
+      }
+      var m = key.match(/^w:(\d+)-W(\d+)$/);
+      if (!m) return null;
+      var yr = Number(m[1]), wk = Number(m[2]);
+      var jan4 = new Date(yr, 0, 4);
+      var dow = (jan4.getDay() + 6) % 7;
+      var mon = new Date(yr, 0, 4 - dow + (wk - 1) * 7);
+      return { start: mon, end: new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6) };
+    }
+  };
+
+  /* ---------- 考核（周考 / 月考） ---------- */
+  XDY.exam = {
+    DEF: {
+      week: { count: 15, label: '周考' },
+      month: { count: 30, label: '月考' }
+    },
+    keyOf: function (type, d) { return XDY.period.key(type, d); },
+    buildPaper: function (child, type, key) {
+      var def = XDY.exam.DEF[type] || XDY.exam.DEF.week;
+      var total = def.count;
+      var outCount = Math.round(total / 3);
+      var inCount = total - outCount;
+      var r = XDY.extra.rng(key + '|' + child.id + '|' + child.grade + child.semester);
+      var cstate = XDY.state.get(child.id);
+      var pool = [];
+      ['chinese', 'math', 'english'].forEach(function (sid) {
+        var vol = XDY.data.volumeOf(sid, child.grade, child.semester);
+        if (!vol) return;
+        vol.units.forEach(function (u) {
+          u.topics.forEach(function (tid) {
+            var qs = XDY.data.questions(tid);
+            if (qs.length) pool.push({ tid: tid, sid: sid, qs: qs });
+          });
+        });
+      });
+      for (var i = pool.length - 1; i > 0; i--) {
+        var j = Math.floor(r() * (i + 1));
+        var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      var inQs = [];
+      for (var k = 0; k < pool.length && inQs.length < inCount; k++) {
+        var e = pool[k];
+        var qi = Math.floor(r() * e.qs.length);
+        var q = Object.assign({}, e.qs[qi]);
+        if (XDY.report.isFlagged(cstate, q.id)) continue;
+        q.pool = 'in';
+        q.subject = e.sid;
+        q.topicId = e.tid;
+        inQs.push(q);
+      }
+      var outQs = XDY.extra.pickExtra(child, outCount, 'exam|' + key, inQs.map(function (x) { return x.id; }));
+      outQs.forEach(function (q) { q.pool = 'out'; });
+      var merged = [], a = 0, b = 0;
+      while (a < inQs.length || b < outQs.length) {
+        for (var t = 0; t < 2 && a < inQs.length; t++) merged.push(inQs[a++]);
+        if (b < outQs.length) merged.push(outQs[b++]);
+      }
+      merged.forEach(function (q, idx) { q.idx = idx; });
+      return merged;
+    },
+    start: function (childId, type) {
+      var child = XDY.children.current();
+      if (!child || child.id !== childId) child = XDY.children.list().filter(function (c) { return c.id === childId; })[0] || child;
+      if (!child) return null;
+      var key = XDY.period.key(type);
+      var def = this.DEF[type] || this.DEF.week;
+      var st = XDY.state.get(childId);
+      if (st.exams[key] && st.exams[key].status === 'done') return st.exams[key];
+      if (!st.exams[key]) {
+        var paper = this.buildPaper(child, type, key);
+        st.exams[key] = {
+          key: key, type: type, label: def.label, grade: child.grade, semester: child.semester,
+          qs: paper, answers: {}, status: 'ongoing', startedAt: Date.now(), finishedAt: 0,
+          score: 0, total: paper.length
+        };
+        XDY.state.save(childId, st);
+      }
+      return st.exams[key];
+    },
+    get: function (childId, key) {
+      var st = XDY.state.get(childId);
+      return (st.exams && st.exams[key]) || null;
+    },
+    answer: function (childId, key, idx, correct, picked, opts) {
+      opts = opts || {};
+      var st = XDY.state.get(childId);
+      var rec = st.exams && st.exams[key];
+      if (!rec || rec.status === 'done') return rec || null;
+      if (rec.answers[idx]) return rec;
+      var q = rec.qs[idx];
+      if (!q) return rec;
+      rec.answers[idx] = { ok: !!correct, picked: picked == null ? '' : String(picked), hint: !!opts.hint, t: Date.now() };
+      rec.score = Object.keys(rec.answers).filter(function (k) { return rec.answers[k].ok; }).length;
+      XDY.state.save(childId, st);
+      XDY.recordAnswer(childId, 'exam:' + key, q.id, !!correct, {
+        difficulty: q.difficulty, hint: opts.hint ? 1 : 0, ms: opts.ms, picked: picked, tag: 'exam'
+      });
+      return rec;
+    },
+    finish: function (childId, key) {
+      var st = XDY.state.get(childId);
+      var rec = st.exams && st.exams[key];
+      if (!rec) return null;
+      rec.total = rec.qs.length;
+      rec.score = Object.keys(rec.answers).filter(function (k) { return rec.answers[k].ok; }).length;
+      rec.rate = rec.total ? Math.round(rec.score / rec.total * 100) : 0;
+      rec.status = 'done';
+      rec.finishedAt = Date.now();
+      XDY.state.save(childId, st);
+      return rec;
+    },
+    breakdown: function (rec) {
+      var bySubject = {}, byPool = { in: { n: 0, ok: 0 }, out: { n: 0, ok: 0 } };
+      (rec.qs || []).forEach(function (q, idx) {
+        var a = (rec.answers || {})[idx];
+        var ok = a ? (a.ok ? 1 : 0) : 0;
+        var sid = q.subject || 'mixed';
+        var s = bySubject[sid] || (bySubject[sid] = { n: 0, ok: 0 });
+        s.n++; s.ok += ok;
+        var p = q.pool === 'out' ? 'out' : 'in';
+        byPool[p].n++; byPool[p].ok += ok;
+      });
+      return { bySubject: bySubject, byPool: byPool };
+    },
+    history: function (childId) {
+      var st = XDY.state.get(childId);
+      var out = [];
+      Object.keys(st.exams || {}).forEach(function (k) {
+        var e = st.exams[k];
+        out.push({
+          key: k, type: e.type, label: e.label || (e.type === 'month' ? '月考' : '周考'),
+          status: e.status, score: e.score || 0, total: e.total || (e.qs ? e.qs.length : 0),
+          rate: e.rate != null ? e.rate : ((e.total || (e.qs ? e.qs.length : 0)) ? Math.round((e.score || 0) / (e.total || e.qs.length) * 100) : 0),
+          finishedAt: e.finishedAt || 0, startedAt: e.startedAt || 0
+        });
+      });
+      out.sort(function (a, b) { return (b.finishedAt || b.startedAt) - (a.finishedAt || a.startedAt); });
+      return out;
+    },
+    current: function (childId, type) {
+      var key = XDY.period.key(type);
+      return this.get(childId, key);
+    },
+    latestDone: function (childId, type) {
+      return this.history(childId).filter(function (e) { return e.type === type && e.status === 'done'; })[0] || null;
+    }
   };
 
   /* ---------- 文案标签 ---------- */
@@ -521,13 +1135,26 @@
 
   var DIFF_ORDER = { basic: 0, standard: 1, advanced: 2, challenge: 3 };
   // 取该知识点全部题目（源数据每知识点 4 题）：难度从易到难，同难度内随机，保证挑战题出现
-  XDY.pickQuestions = function (topicId) {
+  // opts.state：过滤已被报错标记的题；opts.variants：追加确定性生成变式题（数学）
+  XDY.pickQuestions = function (topicId, opts) {
+    opts = opts || {};
     var qs = XDY.data.questions(topicId).slice();
+    if (opts.state) qs = qs.filter(function (q) { return !XDY.report.isFlagged(opts.state, q.id); });
     var arr = qs.map(function (q, i) {
       return { q: q, i: i, r: DIFF_ORDER[q.difficulty] == null ? 9 : DIFF_ORDER[q.difficulty], k: Math.random() };
     });
     arr.sort(function (a, b) { return (a.r - b.r) || (a.k - b.k); });
-    return arr.map(function (x) { return x.q; });
+    var out = arr.map(function (x) { return x.q; });
+    if (opts.variants && XDY.extra) {
+      var topic = XDY.data.topic(topicId);
+      if (topic && XDY.extra.variantSkill(topic)) {
+        for (var v = 0; v < 2; v++) {
+          var g = XDY.extra.genVariant(topic, topicId + ':' + Date.now() + ':' + v);
+          if (g) { g.variantOf = topicId; g.topicId = 'extra:' + XDY.extra.variantSkill(topic); out.push(g); }
+        }
+      }
+    }
+    return out;
   };
 
   /* ---------- 视图 / 路由 ---------- */
@@ -626,7 +1253,7 @@
     var h = (location.hash || '').replace(/^#\/?/, '');
     var parts = h.split('/').filter(function (x) { return x !== ''; });
     var name = parts[0] || 'today';
-    var allowed = ['today', 'textbook', 'wrong', 'report', 'about', 'topic', 'practice', 'onboarding', 'lesson'];
+    var allowed = ['today', 'textbook', 'wrong', 'report', 'about', 'topic', 'practice', 'onboarding', 'lesson', 'exam', 'parent'];
     if (allowed.indexOf(name) < 0) name = 'today';
     // 无档案强制建档
     var kids = XDY.children.list();
@@ -638,6 +1265,7 @@
     if (name !== 'practice') XDY.view.practice = null;
     if (name === 'practice' && XDY.view.practice && XDY.view.practice.key !== location.hash) XDY.view.practice = null;
     if (name !== 'about' && name !== 'onboarding') XDY.view.aboutFrom = null;
+    if (name !== 'parent') XDY.view.parentUnlocked = false;
     if (name !== XDY.view.name) XDY.view.prev = XDY.view.name;
     XDY.view.name = name;
     XDY.view.params = { id: parts[1] || null };
@@ -669,13 +1297,24 @@
 
   XDY.render = function () {
     var ctx = XDY.context();
+    // 错题本里可能留有未加载册次的同步练题：先补加载对应册次再重绘
+    if (ctx.state && XDY.load && XDY.load.missingForState && !XDY.load._busy) {
+      var mv = XDY.load.missingForState(ctx.state);
+      if (mv.length) {
+        XDY.load._busy = true;
+        Promise.all(mv.map(function (v) { return XDY.load.volume(v); })).then(function (res) {
+          XDY.load._busy = false;
+          if (res.some(Boolean)) XDY.render();
+        }, function () { XDY.load._busy = false; });
+      }
+    }
     var page = window.Pages[XDY.view.name] || window.Pages.today;
     var content = document.getElementById('content');
     content.innerHTML = page.render(ctx);
     page.bind(content, ctx);
     XDY.renderTabs();
     content.scrollTop = ctx.fresh ? 0 : (XDY.view.scroll[XDY.view.name] || 0);
-    var titles = { today: '今天', textbook: '教材', wrong: '错题本', report: '报告', about: '关于', topic: '知识点', practice: '练习', onboarding: '建档' };
+    var titles = { today: '今天', textbook: '教材', wrong: '错题本', report: '报告', about: '关于', topic: '知识点', practice: '练习', onboarding: '建档', lesson: '同步练', exam: '考核', parent: '家长中心' };
     document.title = '小豆芽 · ' + (titles[XDY.view.name] || '');
     XDY.log('page_view', { page: XDY.view.name });
   };
@@ -691,7 +1330,9 @@
     if (child) {
       ctx.volumes = XDY.children.volumes(child);
       ctx.task = XDY.todayTask(child, state);
+      ctx.plan = XDY.dailyPlan(child, state);
       ctx.mastery = XDY.subjectMastery(child.id);
+      ctx.settings = XDY.parent.get(child.id);
       ctx.checkinDone = state.checkin.last === XDY.todayKey();
       ctx.streak = state.checkin.streak || 0;
       ctx.wrongCount = Object.keys(state.wrong).length;
@@ -759,9 +1400,12 @@
       var pm = XDY.view.practice && XDY.view.practice.mode;
       if (pm === 'review') return 'wrong';
       if (pm === 'sync' && XDY.view.practice.lessonId) return 'lesson';
+      if (pm === 'exam') return 'exam';
       return 'today';
     }
     if (n === 'lesson') return 'textbook';
+    if (n === 'exam') return 'report';
+    if (n === 'parent') return 'report';
     if (n === 'about') return 'report';
     if (n === 'onboarding') return 'about';
     return null;
@@ -787,6 +1431,7 @@
               XDY.view.practice = null;
               if (mode === 'review') XDY.go('wrong');
               else if (mode === 'sync' && lessonId) XDY.go('lesson', lessonId);
+              else if (mode === 'exam') XDY.go('exam');
               else XDY.go('today');
             }
           }
@@ -830,6 +1475,19 @@
     }
     tick();
     setInterval(tick, 30000);
+    XDY.time.start();
+    setInterval(function () {
+      XDY.time.tick(document.visibilityState !== 'hidden');
+    }, 15000);
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+          var c = XDY.children.current();
+          if (c) XDY.time.flush(c.id);
+        }
+        XDY.time.tick(document.visibilityState !== 'hidden');
+      });
+    } catch (e) {}
     window.addEventListener('hashchange', XDY.parseHash);
     document.addEventListener('click', function (e) {
       var sw = e.target.closest('[data-switch-child]');

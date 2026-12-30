@@ -25,8 +25,10 @@
     'data/curriculum/topics.js',
     'data/curriculum/questions.js',
     'data/sync/meta.js',
-    'data/sync/lessons.js',
+    'extra.js',
+    'data/extra/packs.js',
     'core.js',
+    'load.js',
     'pages/onboarding.js',
     'pages/today.js',
     'pages/textbook.js',
@@ -34,13 +36,16 @@
     'pages/practice.js',
     'pages/wrong.js',
     'pages/report.js',
+    'pages/exam.js',
+    'pages/parent.js',
     'pages/about.js',
     'pages/lesson.js',
     'updater.js',
     'app.js'
   ];
   // 壳版本（= APK 内置 version.js 的版本；每次出 APK 需同步修改）
-  var SHELL_VERSION = '3.1.1';
+  // v4.0.0：新增 extra/load/exam/parent 文件并移除 data/sync/lessons.js（改为 data/sync/vol/*.js 懒加载），旧壳不兼容新热包
+  var SHELL_VERSION = '4.0.0';
   function cmpVer(a, b) {
     var x = String(a || '0').split('-')[0].split('.').map(function (n) { return parseInt(n, 10) || 0; });
     var y = String(b || '0').split('-')[0].split('.').map(function (n) { return parseInt(n, 10) || 0; });
@@ -50,7 +55,7 @@
     }
     return 0;
   }
-  window.XDY_BOOT = { files: FILES, shellVersion: SHELL_VERSION, source: 'apk', activeVersion: null, hotVersion: null };
+  window.XDY_BOOT = { files: FILES, shellVersion: SHELL_VERSION, source: 'apk', activeVersion: null, hotVersion: null, hotFiles: null };
   window.__XDY_READY = false;
 
   /* ---- IndexedDB 热更包存储 ---- */
@@ -129,6 +134,7 @@
 
   function loadHot(rec) {
     window.XDY_BOOT.source = 'hot';
+    window.XDY_BOOT.hotFiles = rec.files; // load.js 按需内联 data/sync/vol/*.js
     window.XDY_BOOT.hotVersion = rec.version;
     window.XDY_BOOT.activeVersion = rec.version;
     hotBootError = false;

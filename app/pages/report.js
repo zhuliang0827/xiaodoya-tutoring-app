@@ -38,6 +38,45 @@
         "<div class='t-num kpi-value'>" + ws.rate + '%</div>' +
         "<div class='t-meta'>" + (ws.questions ? (ws.rate >= 80 ? '很不错，继续保持' : '错题记得重做哦') : '这周还没做题') + '</div></section></div>';
 
+      /* 时长与提示 */
+      var minutes = Math.round((ws.ms || 0) / 60000);
+      h += "<section class='card row between' style='margin-top:8px'>" +
+        "<span class='col' style='gap:2px'><span class='t-title'>学习时长</span><span class='t-meta'>本周累计</span></span>" +
+        "<span class='t-num' style='font-size:20px;font-weight:700'>" + minutes + ' 分钟</span>' +
+        "<span class='t-muted'>用提示 " + (ws.hint || 0) + ' 次</span></section>';
+
+      /* 考核趋势 */
+      var hist = XDY.exam.history(ctx.child.id).filter(function (e) { return e.status === 'done'; }).slice(0, 8);
+      h += "<div class='row between section-title'><div class='row' style='gap:8px'>" +
+        "<span class='t-display t-22'>考核趋势</span>" + XDY.svg.underline('#FFC900') + '</div>' +
+        "<button class='t-meta' id='goto-exam' style='background:none;border:none'>去考核 →</button></div>";
+      if (!hist.length) {
+        h += "<div class='card empty-state col' style='padding:16px'><div class='t-meta'>还没有考核记录，周末做一次周考看看掌握情况吧</div></div>";
+      } else {
+        h += "<section class='card col' style='gap:10px'>";
+        hist.forEach(function (e) {
+          h += "<div class='col' style='gap:4px'>" +
+            "<div class='row between'><span class='t-body' style='font-weight:700'>" + e.label + ' · ' + XDY.esc(e.key) + '</span>' +
+            "<span class='t-num'>" + e.score + ' / ' + e.total + '（' + e.rate + '%）</span></div>' +
+            "<div class='track' style='height:10px'><div class='track-fill' style='--target:" + e.rate + "%;background:" + (e.rate >= 85 ? '#23A094' : e.rate >= 60 ? '#FFC900' : '#FF4D6D') + "'></div></div></div>";
+        });
+        h += '</section>';
+      }
+
+      /* 错因分布 */
+      var tags = {};
+      (ctx.state.errlog || []).forEach(function (e) { if (e.tag) tags[e.tag] = (tags[e.tag] || 0) + 1; });
+      var tagRows = XDY.ERR_TAGS.map(function (t) { return { name: t.name, n: tags[t.id] || 0 }; }).filter(function (x) { return x.n > 0; });
+      h += "<div class='row between section-title'><div class='row' style='gap:8px'>" +
+        "<span class='t-display t-22'>错因分析</span>" + XDY.svg.underline('#FF4D6D') + '</div></div>';
+      if (!tagRows.length) {
+        h += "<div class='card empty-state col' style='padding:16px'><div class='t-meta'>错题答完后标注「错在哪」，这里会统计粗心、不会、看错题等分布</div></div>";
+      } else {
+        h += "<section class='card row' style='gap:8px;flex-wrap:wrap'>";
+        tagRows.forEach(function (t) { h += "<span class='badge'>" + t.name + ' ' + t.n + '</span>'; });
+        h += '</section>';
+      }
+
       /* 掌握度 */
       h += "<div class='row between section-title'><div class='row' style='gap:8px'>" +
         "<span class='t-display t-22'>各科掌握度</span>" + XDY.svg.underline('#FF90E8') + '</div>' +
@@ -81,8 +120,13 @@
         "<span class='t-body' style='font-weight:700'>错题本</span></span>" +
         "<span class='t-body' style='font-weight:600'>去订正 →</span></button>";
 
-      h += "<button class='card pressable entry-card row between' id='goto-about' style='width:100%;text-align:left'>" +
+      h += "<button class='card pressable entry-card row between' id='goto-parent' style='width:100%;text-align:left'>" +
         "<span class='row' style='gap:8px'>" + XDY.svg.pencil +
+        "<span class='t-body' style='font-weight:700'>家长中心</span></span>" +
+        "<span class='t-body' style='font-weight:600'>进入 →</span></button>";
+
+      h += "<button class='card pressable entry-card row between' id='goto-about' style='width:100%;text-align:left'>" +
+        "<span class='row' style='gap:8px'><span class='badge'>关于</span>" +
         "<span class='t-body' style='font-weight:700'>关于与数据来源</span></span>" +
         "<span class='t-body' style='font-weight:600'>查看 →</span></button>";
 
@@ -104,6 +148,12 @@
       if (gw) gw.addEventListener('click', function () { XDY.go('wrong'); });
       var ga = root.querySelector('#goto-about');
       if (ga) ga.addEventListener('click', function () { XDY.go('about'); });
+      var ge = root.querySelector('#goto-exam');
+      if (ge) ge.addEventListener('click', function () { XDY.go('exam'); });
+      var gp = root.querySelector('#goto-parent');
+      if (gp) gp.addEventListener('click', function () {
+        XDY.parentGate('进入家长中心需要验证', function () { XDY.go('parent'); });
+      });
     }
   };
 })();
