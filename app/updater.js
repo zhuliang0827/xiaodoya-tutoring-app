@@ -74,8 +74,12 @@
     var files = {}, shas = {}, idx = 0;
     var total = paths.length;
     var canReuse = !!(prev && prev.sha && prev.files);
+    // 进度按字节加权（清单里每个文件都有 size；缺失时退化为按文件数）
+    var weights = {}, totalW = 0, doneW = 0, bytesMode = true;
+    paths.forEach(function (p) { var f = m.files[p]; if (!f || typeof f.size !== 'number' || !(f.size > 0)) bytesMode = false; });
+    paths.forEach(function (p) { var w = bytesMode ? m.files[p].size : 1; weights[p] = w; totalW += w; });
 
-    function report() { if (onProgress) onProgress(idx, total); }
+    function report() { if (onProgress) onProgress(doneW, totalW); }
 
     function fetchFile(p) {
       var i = 0;
@@ -104,6 +108,7 @@
       // 与当前已安装热更包中同路径文件哈希一致时，直接复用本地内容，不重复下载
       if (canReuse && prev.sha[p] === meta.sha256 && typeof prev.files[p] === 'string') {
         files[p] = prev.files[p]; shas[p] = meta.sha256;
+        doneW += weights[p];
         report();
         return step();
       }
@@ -112,6 +117,7 @@
           if (h !== meta.sha256) throw new Error('checksum mismatch @' + p);
           files[p] = new TextDecoder('utf-8').decode(buf);
           shas[p] = h;
+          doneW += weights[p];
           report();
           return step();
         });
@@ -211,7 +217,7 @@
     var cur = currentInfo();
     if (opts.manual) {
       if (!uiActive) uiOpen('检查更新');
-      uiSet({ title: '检查更新', ver: '当前 v' + cur.version, pct: 8, tone: '', msg: '正在检查新版本…', actions: '' });
+      uiSet({ title: '检查更新', ver: '当前 v' + cur.version, pct: 0, tone: '', msg: '正在检查新版本…', actions: '' });
     }
     return fetchManifest().then(function (found) {
       var m = found.manifest;
@@ -241,12 +247,12 @@
       return prevP.then(function (prev) {
         return downloadBundle(found, prev, function (done, total) {
           if (!visible) return;
-          var pct = 6 + Math.round(done / total * 88);
-          uiSet({ title: '正在下载更新', ver: verLine, pct: pct, tone: '', msg: '下载并校验 ' + done + ' / ' + total + ' 个文件', actions: '' });
+          var pct = total > 0 ? Math.min(100, Math.round(done / total * 100)) : 0;
+          uiSet({ title: '正在下载更新', ver: verLine, pct: pct, tone: '', msg: '已下载 ' + pct + '%', actions: '' });
         });
       }).then(function (rec) {
         if (!window.XDY_HOT) throw new Error('hot store unavailable');
-        if (visible) uiSet({ title: '正在安装更新', ver: 'v' + rec.version, pct: 96, tone: '', msg: '正在保存并校验…', actions: '' });
+        if (visible) uiSet({ title: '正在安装更新', ver: 'v' + rec.version, pct: 100, tone: '', msg: '正在保存并校验…', actions: '' });
         return window.XDY_HOT.put(rec).then(function () {
           XDY.log('hot_downloaded', { from: cur.version, to: rec.version });
           try { localStorage.setItem(LAST_KEY, JSON.stringify({ version: rec.version, ts: Date.now() })); } catch (e) {}

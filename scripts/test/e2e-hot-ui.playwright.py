@@ -7,7 +7,7 @@
   A. 更新弹窗：锁定不可误关、带进度条、下载中进度变化、完成后自动重载、重载后 toast「已更新到 vX」
   B. 横屏（1280×800 触屏）：today / textbook / wrong / report 双栏并排；竖屏（390×844）保持单栏
 """
-import functools, http.server, json, os, shutil, socketserver, subprocess, sys, tempfile, threading, time
+import functools, http.server, json, os, re, shutil, socketserver, subprocess, sys, tempfile, threading, time
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -96,22 +96,28 @@ def check_update_dialog(b, errors):
         page.wait_for_function("window.__XDY_READY === true", timeout=10000)
         assert page.evaluate("location.hash") == "#/today"
 
-        seen_titles, seen_pct, locked_ok, overlay_ok = [], [], False, False
+        seen_titles, seen_pct, seen_msgs, locked_ok, overlay_ok = [], [], [], False, False
         deadline = time.time() + 20
         while time.time() < deadline:
-            snap = page.evaluate(
-                "(function(){var box=document.getElementById('sheet'); if(!box||!box.querySelector('.upd-track')) return null;"
-                "var track=box.querySelector('.upd-track'); var fill=box.querySelector('.upd-fill');"
-                "return {title:(box.querySelector('.sheet-title')||{}).textContent||'',"
-                " pct:parseInt(track.getAttribute('aria-valuenow')||'-1',10),"
-                " width:(fill&&fill.style.width)||'',"
-                " close:box.querySelectorAll('[data-close]').length,"
-                " visible:track.getBoundingClientRect().height>0};})()")
+            try:
+                snap = page.evaluate(
+                    "(function(){var box=document.getElementById('sheet'); if(!box||!box.querySelector('.upd-track')) return null;"
+                    "var track=box.querySelector('.upd-track'); var fill=box.querySelector('.upd-fill');"
+                    "return {title:(box.querySelector('.sheet-title')||{}).textContent||'',"
+                    " pct:parseInt(track.getAttribute('aria-valuenow')||'-1',10),"
+                    " msg:(box.querySelector('.upd-msg')||{}).textContent||'',"
+                    " width:(fill&&fill.style.width)||'',"
+                    " close:box.querySelectorAll('[data-close]').length,"
+                    " visible:track.getBoundingClientRect().height>0};})()")
+            except Exception:
+                snap = None  # 自动重载瞬间执行上下文被销毁，下一轮再查
             if snap:
                 if snap["title"] and snap["title"] not in seen_titles:
                     seen_titles.append(snap["title"])
                 if snap["pct"] not in seen_pct:
                     seen_pct.append(snap["pct"])
+                if snap["msg"] and snap["title"] == "正在下载更新" and snap["msg"] not in seen_msgs:
+                    seen_msgs.append(snap["msg"])
                 if snap["close"] == 0 and snap["visible"]:
                     locked_ok = True
                 if not overlay_ok and locked_ok and "正在下载更新" in seen_titles:
@@ -119,7 +125,11 @@ def check_update_dialog(b, errors):
                     page.mouse.click(4, 4)
                     page.wait_for_timeout(80)
                     overlay_ok = page.evaluate("document.getElementById('overlay').classList.contains('open')")
-            if page.evaluate("window.XDY_BOOT && XDY_BOOT.source === 'hot' && XDY_BOOT.activeVersion === '%s'" % VERSION):
+            try:
+                booted = page.evaluate("window.XDY_BOOT && XDY_BOOT.source === 'hot' && XDY_BOOT.activeVersion === '%s'" % VERSION)
+            except Exception:
+                booted = False  # 自动重载瞬间执行上下文被销毁，下一轮再查
+            if booted:
                 break
             page.wait_for_timeout(60)
 
@@ -131,6 +141,7 @@ def check_update_dialog(b, errors):
         assert max(seen_pct) >= 100 or "更新完成" in seen_titles, "未到达 100%%: %r %r" % (seen_pct, seen_titles)
         assert "正在下载更新" in seen_titles, "未出现下载阶段标题: %r" % seen_titles
         assert "更新完成" in seen_titles, "未出现完成阶段标题: %r" % seen_titles
+        assert any(re.match(r"^已下载 \d+%$", m) for m in seen_msgs), "下载阶段未显示百分比文案: %r" % seen_msgs
 
         page.wait_for_function(
             "window.XDY_BOOT && XDY_BOOT.source === 'hot' && XDY_BOOT.activeVersion === '%s'" % VERSION, timeout=15000)
@@ -147,7 +158,7 @@ def check_update_dialog(b, errors):
         srv_app.shutdown()
         srv_upd.shutdown()
         srv_upd = None
-        print("  A. 更新弹窗进度 OK:", seen_titles, seen_pct)
+        print("  A. 更新弹窗进度 OK:", seen_titles, seen_pct, seen_msgs)
     finally:
         if srv_upd is not None:
             srv_upd.shutdown()
