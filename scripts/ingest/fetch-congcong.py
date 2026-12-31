@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """聪聪学堂（wuwangzhang1216/congcong-school）教材同步练习数据抓取
-不下载整包（整包含课本图片，单册 10–67MB）：用 HTTP Range 只取 zip 中央目录 + lessons/*.json + outline.json。
+不下载整包（整包含课本图片，单册 10–67MB）：用 HTTP Range 只取 zip 中央目录 + lessons/*.json + outline.json + 语文 passages.json。
 用法：python3 scripts/ingest/fetch-congcong.py [--only math-3-1,chinese-3-1] [--workers 4]
-输出：data-src/congcong/<asset>/books/<bookId>/{outline.json, lessons/*.json}
+输出：data-src/congcong/<asset>/books/<bookId>/{outline.json, lessons/*.json, passages.json（语文）}
 """
 import concurrent.futures as cf
-import json, os, re, struct, subprocess, sys, time, zlib
+import glob, json, os, re, struct, subprocess, sys, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'data-src', 'congcong')
@@ -124,13 +124,7 @@ def parse_central(cd, zip64_off=None):
         i += 46 + nlen + elen + clen
     return entries
 
-def extract_volume(vid, asset):
-    url = URL_TMPL.format(asset=asset)
-    dest = os.path.join(OUT, asset)
-    meta_path = os.path.join(dest, '_meta.json')
-    if os.path.exists(meta_path):
-        return f'{vid}: cached'
-    total = ASSET_SIZES.get(asset) or curl_size(url)
+def list_entries(url, total):
     tail_len = min(total, 262144)
     tail = curl_range(url, total - tail_len, total - 1)
     # 若 zip64，先取 zip64 EOCD
@@ -142,12 +136,14 @@ def extract_volume(vid, asset):
     else:
         _, n_total, cd_size, cd_offset = e
     cd = curl_range(url, cd_offset, cd_offset + cd_size - 1)
-    entries = parse_central(cd)
-    want = [x for x in entries if re.match(r'^books/[^/]+/(lessons/[^/]+\.json|outline\.json)$', x['name'])]
+    return parse_central(cd)
+
+def fetch_entries(url, total, want):
+    """按 zip 中央目录，用 HTTP Range 只取 want 列出的条目的内容 → {name: bytes}"""
     if not want:
-        raise RuntimeError(f'no lesson json in {asset}; entries={len(entries)} sample={[x["name"] for x in entries[:5]]}')
+        return {}
     # 合并为若干连续区间（间隔 < 256KB 合并）
-    want.sort(key=lambda x: x['local'])
+    want = sorted(want, key=lambda x: x['local'])
     clusters = []
     for ent in want:
         start = ent['local']
@@ -176,6 +172,20 @@ def extract_volume(vid, asset):
             else:
                 raise RuntimeError('unsupported method %s for %s' % (ent['method'], ent['name']))
             buf[ent['name']] = content
+    return buf
+
+def extract_volume(vid, asset):
+    url = URL_TMPL.format(asset=asset)
+    dest = os.path.join(OUT, asset)
+    meta_path = os.path.join(dest, '_meta.json')
+    if os.path.exists(meta_path):
+        return f'{vid}: cached'
+    total = ASSET_SIZES.get(asset) or curl_size(url)
+    entries = list_entries(url, total)
+    want = [x for x in entries if re.match(r'^books/[^/]+/(lessons/[^/]+\.json|outline\.json)$', x['name'])]
+    if not want:
+        raise RuntimeError(f'no lesson json in {asset}; entries={len(entries)} sample={[x["name"] for x in entries[:5]]}')
+    buf = fetch_entries(url, total, want)
     for name, content in buf.items():
         fp = os.path.join(dest, name)
         os.makedirs(os.path.dirname(fp), exist_ok=True)
@@ -184,6 +194,31 @@ def extract_volume(vid, asset):
     json.dump({'asset': asset, 'url': url, 'size': total, 'files': len(buf), 'fetchedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())},
               open(meta_path, 'w'), ensure_ascii=False, indent=1)
     return f'{vid}: {asset} {total // 1024}KB, {len(buf)} files'
+
+def fetch_passages(vid, asset):
+    """语文各册补拉 books/<book>/passages.json（课文原文）；已存在则跳过。数/英册没有该文件时静默跳过。"""
+    dest = os.path.join(OUT, asset)
+    if glob.glob(os.path.join(dest, 'books', '*', 'passages.json')):
+        return f'{vid}: passages cached'
+    url = URL_TMPL.format(asset=asset)
+    total = ASSET_SIZES.get(asset) or curl_size(url)
+    entries = list_entries(url, total)
+    want = [x for x in entries if re.match(r'^books/[^/]+/passages\.json$', x['name'])]
+    if not want:
+        return f'{vid}: no passages.json'
+    buf = fetch_entries(url, total, want)
+    for name, content in buf.items():
+        fp = os.path.join(dest, name)
+        os.makedirs(os.path.dirname(fp), exist_ok=True)
+        with open(fp, 'wb') as f:
+            f.write(content)
+    return f'{vid}: passages {len(buf)} file(s), {sum(len(v) for v in buf.values()) // 1024}KB'
+
+def _job(vid, asset):
+    parts = [extract_volume(vid, asset)]
+    if vid.startswith('chinese-'):
+        parts.append(fetch_passages(vid, asset))
+    return ' | '.join(parts)
 
 def main():
     only = None; workers = 4
@@ -195,7 +230,7 @@ def main():
     jobs = [(v, a) for v, a in VOLUMES.items() if (not only or v in only)]
     ok = 0; fail = []
     with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = {ex.submit(extract_volume, v, a): (v, a) for v, a in jobs}
+        futs = {ex.submit(_job, v, a): (v, a) for v, a in jobs}
         for fut in cf.as_completed(futs):
             v, a = futs[fut]
             try:

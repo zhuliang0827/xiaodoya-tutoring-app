@@ -31,6 +31,30 @@
       h += "<div class='chips-row'><span class='badge'>" + l.questions.length + ' 道题</span>' +
         (kn && kn.core ? "<span class='badge done'>有讲解</span>" : '') + '</div>';
 
+      /* 课文原文（聪聪学堂 passages，构建时按课文标题挂到课次） */
+      var psg = l.passages || [];
+      if (psg.length) {
+        var psgNames = psg.map(function (p) { return '《' + p.title + '》'; }).join(' ');
+        h += "<section class='card info-card col passage-card'>" +
+          "<details class='passage-details' open>" +
+          "<summary class='passage-sum'><span class='t-title'>课文原文</span>" +
+          "<span class='passage-sum-right'><span class='t-meta'>" + XDY.esc(psgNames) + "</span>" +
+          "<span class='passage-arrow' aria-hidden='true'>▾</span></span></summary>" +
+          "<div class='passage-list'>";
+        psg.forEach(function (p) {
+          h += "<div class='passage-item'>" +
+            "<div class='passage-head'><span class='passage-name'>" + XDY.esc(p.title) + '</span>' +
+            (p.author ? "<span class='t-meta'>" + XDY.esc(p.author) + '</span>' : '') + '</div>';
+          if (p.kind === 'poem' || p.kind === 'ancient_poem') {
+            (p.sentences || []).forEach(function (s) { h += "<div class='passage-line'>" + XDY.esc(s) + '</div>'; });
+          } else {
+            h += "<p class='passage-text'>" + XDY.esc((p.sentences || []).join('')) + '</p>';
+          }
+          h += '</div>';
+        });
+        h += '</div></details></section>';
+      }
+
       if (kn && (kn.core || kn.formula || kn.tips || (kn.mistakes && kn.mistakes.length))) {
         h += "<section class='card info-card col'>" +
           "<div class='row between'><span class='t-title'>先看讲解</span><span class='badge'>聪聪学堂</span></div>";

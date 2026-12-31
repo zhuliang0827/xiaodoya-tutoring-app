@@ -70,6 +70,16 @@ with sync_playwright() as p:
         page.locator("[data-lesson]").first.click(); page.wait_for_timeout(350)
         assert page.evaluate("location.hash") == "#/lesson/" + lid
         assert page.locator("#start-sync").count() == 1
+        if subj == "chinese":
+            # 语文课次页带课文原文（可折叠，默认展开）
+            assert page.locator(".passage-card").count() == 1, "chinese lesson missing passage card"
+            ptext = page.locator(".passage-text, .passage-line").first.inner_text()
+            assert len(ptext) >= 8, "passage text too short: " + ptext[:20]
+            assert page.locator(".passage-details").get_attribute("open") is not None, "passage should be open by default"
+            page.locator(".passage-sum").click(); page.wait_for_timeout(120)
+            assert page.locator(".passage-details").get_attribute("open") is None, "passage should collapse on click"
+            page.locator(".passage-sum").click(); page.wait_for_timeout(120)
+            shot(page, "44-lesson-chinese-passage")
         if subj == "math": shot(page, "43-lesson")
         page.click("#start-sync"); page.wait_for_timeout(350)
         assert page.evaluate("location.hash") == "#/practice/lesson:" + lid

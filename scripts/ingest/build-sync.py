@@ -68,6 +68,58 @@ def convert_question(q, lesson_id):
     return base
 
 
+PUNCT_RE = re.compile(r'[\s·．.、，,：:；;（）()\-—《》「」『』“”"\'‘’!！?？]+')
+
+
+def norm_txt(s):
+    return PUNCT_RE.sub('', s or '')
+
+
+def strip_paren(s):
+    s = re.sub(r'^\s*\d+\s*[、.．]?\s*', '', s or '')
+    return re.sub(r'[（(][^）)]*[）)]', '', s)
+
+
+def match_passages(passages, title, un, desc='', claimed=None):
+    """按课文标题把聪聪学堂的课文原文（passages.json）挂到同步练课次：
+    - 主课文：去掉「（节选）」后标题出现在课次标题里（一课可含多篇，如「古诗三首」）；
+      若课次标题匹配到更长的另一篇课文（如「夜书所见」里的「所见」）则不算；
+    - 语文园地：同单元的 garden 篇目（日积月累）；
+    - 习作例文：同单元的 writing_example 篇目；
+    - 旧版册次（无 curriculumRole）课次标题是技能主题而非课文名，只认大纲知识点描述里
+      明确写出的《课文名》，且每篇只挂到最先引用它的那一课。
+    """
+    nt = norm_txt(title)
+    d_raw = desc or ''
+    claimed = claimed or set()
+    norms = [(p, norm_txt(strip_paren(p.get('title') or ''))) for p in passages]
+    out = []
+    for p, pn in norms:
+        pt = p.get('title') or ''
+        role = p.get('curriculumRole') or ''
+        if role == 'optional' or (not role and pt in claimed):
+            continue
+        hit = False
+        if role:
+            if pn and len(pn) >= 2 and pn in nt:
+                hit = not any(qn != pn and pn in qn and qn in nt for _, qn in norms if len(qn) > len(pn))
+            elif pn and len(pn) == 1 and pn == nt:
+                hit = True
+            elif role == 'garden' and '语文园地' in title and p.get('unitNumber') == un:
+                hit = True
+            elif role == 'writing_example' and '习作例文' in title and p.get('unitNumber') == un:
+                hit = True
+        elif pt and (f'《{pt}》' in d_raw or (pn and f'《{strip_paren(pt)}》' in d_raw)):
+            hit = True
+        if not hit:
+            continue
+        sents = [str((s or {}).get('text') or '').strip() for s in (p.get('sentences') or [])]
+        sents = [s for s in sents if s]
+        if sents:
+            out.append({'title': pt, 'author': p.get('author') or '', 'kind': p.get('kind') or 'prose', 'sentences': sents})
+    return out
+
+
 def build():
     meta = load_meta()
     vol_units = {}
@@ -77,7 +129,7 @@ def build():
 
     sync_volumes = {}
     lessons_out = {}
-    report = {'volumes': {}, 'missing': [], 'skipped_questions': 0, 'issues': []}
+    report = {'volumes': {}, 'missing': [], 'skipped_questions': 0, 'issues': [], 'passages': {}}
 
     for vid, asset in VOLUMES.items():
         dest = os.path.join(SRC, asset)
@@ -88,6 +140,31 @@ def build():
         book_dir = book_dirs[0]
         book_id = os.path.basename(book_dir)
         outline = json.load(open(os.path.join(book_dir, 'outline.json'), encoding='utf-8'))
+        psg_src = []
+        ppath = os.path.join(book_dir, 'passages.json')
+        if os.path.exists(ppath):
+            try:
+                psg_src = json.load(open(ppath, encoding='utf-8')).get('passages') or []
+            except Exception as e:
+                report['issues'].append(f'{vid}: bad passages.json {e}')
+        psg_used = set()
+        psg_claimed = set()
+        psg_attached = 0
+        # 大纲知识点描述：旧版册次里唯一能明确指认课文名的地方（如「通过《绝句》《惠崇春江晚景》…」）
+        kp_desc = {}
+        for u in outline.get('units') or []:
+            for kp in u.get('knowledge_points') or []:
+                k = norm_txt(kp.get('name'))
+                if k:
+                    kp_desc[k] = (kp_desc.get(k, '') + ' ' + (kp.get('description') or '')).strip()
+        def desc_of(t):
+            nt = norm_txt(t)
+            if nt in kp_desc:
+                return kp_desc[nt]
+            for k, v in kp_desc.items():
+                if k and (k in nt or nt in k):
+                    return v
+            return ''
         our_units = vol_units.get(vid, [])
         our_by_num = {}
         for uid, utitle in our_units:
@@ -146,10 +223,22 @@ def build():
                     'tips': txt(kn.get('tips')),
                     'mistakes': [str(x).strip() for x in (kn.get('common_mistakes') or []) if str(x).strip()]
                 }
-            lessons_out[lid] = {
+            rec = {
                 'id': lid, 'title': d.get('title') or lid, 'subject': vid.split('-')[0], 'volumeId': vid,
                 'unitTitle': utitle, 'kind': kind, 'knowledge': knowledge, 'questions': qs
             }
+            if kind == 'kp' and psg_src:
+                ktext = ''
+                if knowledge:
+                    ktext = ' '.join([knowledge.get('core') or '', knowledge.get('formula') or '', knowledge.get('tips') or ''] + (knowledge.get('mistakes') or []))
+                mp = match_passages(psg_src, rec['title'], un, desc_of(rec['title']) + ' ' + ktext, psg_claimed)
+                if mp:
+                    rec['passages'] = mp
+                    psg_attached += len(mp)
+                    for p in mp:
+                        psg_used.add(p['title'])
+                        psg_claimed.add(p['title'])
+            lessons_out[lid] = rec
             lm = {'id': lid, 'title': d.get('title') or lid, 'kind': kind, 'q': len(qs)}
             counts['lessons'] += 1; counts['questions'] += len(qs); counts[kind] += 1
             if target:
@@ -178,6 +267,11 @@ def build():
             'extraUnits': extra
         }
         report['volumes'][vid] = counts
+        if psg_src:
+            report['passages'][vid] = {
+                'source': len(psg_src), 'attached': psg_attached,
+                'unmatched': [p.get('title') for p in psg_src if p.get('title') not in psg_used]
+            }
 
     total = {'lessons': sum(v['lessons'] for v in report['volumes'].values()),
              'questions': sum(v['questions'] for v in report['volumes'].values()),
@@ -192,7 +286,7 @@ def build():
             'release': 'v1.9.5-ios-resources',
             'license': 'AI 学习资料仅限非商业使用（家庭自用可免费使用，需署名“聪聪学堂”并保留许可）',
             'licenseUrl': 'https://github.com/wuwangzhang1216/congcong-school/blob/main/CONTENT-LICENSE.md',
-            'modifications': '仅提取六三制语数英各册 lesson 的题目与知识点讲解（去掉音频、分数与课本图片）；按单元挂接到现有册次；统一题型与字段。'
+            'modifications': '仅提取六三制语数英各册 lesson 的题目与知识点讲解，以及语文各册课文原文 passages（去掉音频、分数与课本图片）；按单元挂接到现有册次；统一题型与字段。'
         },
         'stats': total,
         'volumes': sync_volumes
@@ -212,7 +306,8 @@ def build():
         body = (banner + 'window.XDY_SYNC_VOL = window.XDY_SYNC_VOL || {};\n'
                 + 'window.XDY_SYNC_VOL[' + json.dumps(vid) + '] = ' + json.dumps(obj, ensure_ascii=False, separators=(',', ':')) + ';\n')
         open(os.path.join(vol_dir, vid + '.js'), 'w', encoding='utf-8').write(body)
-    rep = {'generatedAt': meta_obj['generatedAt'], 'totals': total, 'missing': report['missing'], 'skippedQuestions': report['skipped_questions'], 'volumes': report['volumes']}
+    rep = {'generatedAt': meta_obj['generatedAt'], 'totals': total, 'missing': report['missing'], 'skippedQuestions': report['skipped_questions'],
+           'volumes': report['volumes'], 'passages': report['passages'], 'issues': report['issues']}
     json.dump(rep, open(os.path.join(ROOT, 'scripts', 'ingest', 'sync-report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('sync:', json.dumps(total, ensure_ascii=False))
     if report['missing']:

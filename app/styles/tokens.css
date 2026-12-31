@@ -668,6 +668,23 @@ body.preview .preview-status { display: flex; }
 .unit-pick.active { background: #FFF8D6; box-shadow: 3px 3px 0 var(--ink); }
 .unit-detail .unit-head { min-height: 0; }
 
+/* 课文原文（同步练课次页） */
+.passage-card { gap: 2px; }
+.passage-details { display: flex; flex-direction: column; gap: 6px; }
+.passage-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; }
+.passage-sum::-webkit-details-marker { display: none; }
+.passage-sum-right { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.passage-sum-right .t-meta { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passage-arrow { display: inline-block; flex: 0 0 auto; color: var(--ink-3); transform: rotate(-90deg); transition: transform .15s ease; }
+.passage-details[open] .passage-arrow { transform: rotate(0deg); }
+.passage-list { display: flex; flex-direction: column; gap: 10px; }
+.passage-item { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px dashed rgba(0, 0, 0, .18); }
+.passage-item:first-child { border-top: none; padding-top: 2px; }
+.passage-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.passage-name { font-weight: 700; font-size: 14px; }
+.passage-text { margin: 0; font-size: 15px; line-height: 1.95; color: var(--ink); text-align: justify; }
+.passage-line { font-size: 15px; line-height: 1.95; color: var(--ink); }
+
 /* 横屏宽屏（触屏，宽 ≥ 900）：双栏 */
 @media (orientation: landscape) and (min-width: 900px) and (pointer: coarse) {
   .content[data-page="today"],
