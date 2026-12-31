@@ -90,12 +90,35 @@ def cited(pt, text):
     return bool(base) and f'《{base}》' in text
 
 
+HANDOUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'handouts')
+
+
+def load_handouts():
+    """scripts/ingest/handouts/<passageId>.json：课文预习卡（重点字、多音字、词语解释、段意、中心思想）。"""
+    out = {}
+    if os.path.isdir(HANDOUT_DIR):
+        for fn in sorted(os.listdir(HANDOUT_DIR)):
+            if not fn.endswith('.json'):
+                continue
+            h = json.load(open(os.path.join(HANDOUT_DIR, fn), encoding='utf-8'))
+            if h.get('id'):
+                out[h['id']] = h
+    return out
+
+
+HANDOUTS = load_handouts()
+
+
 def passage_rec(p):
     sents = [str((s or {}).get('text') or '').strip() for s in (p.get('sentences') or [])]
     sents = [s for s in sents if s]
     if not sents:
         return None
-    return {'title': p.get('title') or '', 'author': p.get('author') or '', 'kind': p.get('kind') or 'prose', 'sentences': sents}
+    rec = {'title': p.get('title') or '', 'author': p.get('author') or '', 'kind': p.get('kind') or 'prose', 'sentences': sents}
+    h = HANDOUTS.get(p.get('id'))
+    if h:
+        rec['handout'] = h
+    return rec
 
 
 def match_passages(passages, title, un, desc='', qtext='', claimed=None):

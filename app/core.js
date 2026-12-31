@@ -1369,6 +1369,83 @@
       "<span class='t-display t-22'>" + title + '</span></div>';
   };
 
+  /* 课文预习卡（p.handout 来自 scripts/ingest/handouts/<passageId>.json，构建时注入） */
+  XDY.handoutCard = function (p) {
+    var hd = p && p.handout;
+    if (!hd) return '';
+    var e = XDY.esc;
+    var h = "<section class='card info-card col handout-card'>" +
+      "<details class='passage-details' open>" +
+      "<summary class='passage-sum'><span class='t-title'>预习卡</span>" +
+      "<span class='passage-sum-right'><span class='t-meta'>《" + e(hd.title || p.title) + "》</span>" +
+      "<span class='passage-arrow' aria-hidden='true'>▾</span></span></summary>" +
+      "<div class='hw-body'>";
+
+    if (hd.preview && hd.preview.length) {
+      h += "<div class='hw-sec'><div class='hw-h'>预习任务</div><ol class='hw-tasks'>";
+      hd.preview.forEach(function (t) { h += '<li>' + e(t) + '</li>'; });
+      h += '</ol></div>';
+    }
+
+    function charBlock(list) {
+      var s = '';
+      (list || []).forEach(function (x) {
+        s += "<div class='hw-char'><div class='hw-char-top'><span class='hw-hz'>" + e(x.c) + '</span>' +
+          "<span class='hw-py'>" + e(x.py) + "</span><span class='hw-meta'>" + e(x.rad) + '部 · ' + x.st + '画</span></div>' +
+          "<div class='hw-words'>" + (x.words || []).map(e).join('、') + '</div></div>';
+      });
+      return s;
+    }
+    var wr = hd.write || [], rc = hd.recognize || [];
+    if (wr.length || rc.length) {
+      h += "<div class='hw-sec'><div class='hw-h'>重点字 <span class='t-meta'>会写 " + wr.length + ' 个 · 会认 ' + rc.length + ' 个</span></div>';
+      if (wr.length) h += "<div class='hw-sub'>会写（田字格）</div><div class='hw-grid'>" + charBlock(wr) + '</div>';
+      if (rc.length) h += "<div class='hw-sub'>会认</div><div class='hw-grid'>" + charBlock(rc) + '</div>';
+      h += '</div>';
+    }
+
+    if (hd.polyphones && hd.polyphones.length) {
+      h += "<div class='hw-sec'><div class='hw-h'>多音字 <span class='t-meta'>" + hd.polyphones.length + ' 个</span></div><div class="hw-poly-list">';
+      hd.polyphones.forEach(function (x) {
+        h += "<div class='hw-poly'><span class='hw-hz hw-hz-sm'>" + e(x.c) + "</span><div class='hw-poly-rs'>";
+        (x.readings || []).forEach(function (r) {
+          h += "<div class='hw-poly-r" + (r.here ? ' here' : '') + "'><span class='hw-py'>" + e(r.py) +
+            (r.here ? " <span class='hw-here'>本课</span>" : '') + "</span>" +
+            "<span class='hw-words'>" + (r.words || []).map(e).join('、') + '</span></div>';
+        });
+        h += '</div></div>';
+      });
+      h += '</div></div>';
+    }
+
+    if (hd.words && hd.words.length) {
+      h += "<div class='hw-sec'><div class='hw-h'>词语解释 <span class='t-meta'>" + hd.words.length + ' 个</span></div><div class="hw-def-list">';
+      hd.words.forEach(function (w) {
+        h += "<div class='hw-def'><span class='hw-def-w'>" + e(w.w) + "</span><span class='hw-def-d'>" + e(w.d) + '</span></div>';
+      });
+      h += '</div></div>';
+    }
+
+    if (hd.parts && hd.parts.length) {
+      h += "<div class='hw-sec'><div class='hw-h'>段意总结</div><div class='hw-parts'>";
+      hd.parts.forEach(function (pt) {
+        h += "<div class='hw-part'><div class='hw-part-head'><span class='hw-part-no'>" + e(pt.part) + '</span>' +
+          (pt.label ? "<span class='badge hw-part-tag'>" + e(pt.label) + '</span>' : '') + '</div>' +
+          "<div class='hw-part-text'>" + e(pt.text) + '</div></div>';
+      });
+      h += '</div></div>';
+    }
+
+    if (hd.theme) {
+      h += "<div class='hw-sec'><div class='hw-h'>中心思想</div><div class='hw-theme'>" + e(hd.theme) + '</div></div>';
+    }
+
+    if (hd.basis) h += "<div class='t-muted hw-basis'>" + e(hd.basis) + '</div>';
+
+    h += '</div></details></section>';
+    return h;
+  };
+
   XDY.openChildSwitch = function () {
     var kids = XDY.children.list();
     var cur = XDY.children.current();

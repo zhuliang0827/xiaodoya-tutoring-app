@@ -55,6 +55,9 @@
         h += '</div></details></section>';
       }
 
+      /* 预习卡（有 handout 的课文） */
+      psg.forEach(function (p) { h += XDY.handoutCard(p); });
+
       if (kn && (kn.core || kn.formula || kn.tips || (kn.mistakes && kn.mistakes.length))) {
         h += "<section class='card info-card col'>" +
           "<div class='row between'><span class='t-title'>先看讲解</span><span class='badge'>聪聪学堂</span></div>";

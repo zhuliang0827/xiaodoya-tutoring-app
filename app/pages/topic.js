@@ -53,6 +53,9 @@
         h += '</div></details></section>';
       }
 
+      /* 预习卡（有 handout 的课文） */
+      psg.forEach(function (p) { h += XDY.handoutCard(p); });
+
       /* 掌握标准 */
       h += "<section class='card info-card col'>" +
         "<div class='row' style='gap:6px'><span class='t-title'>学会这个，我能……</span></div>";

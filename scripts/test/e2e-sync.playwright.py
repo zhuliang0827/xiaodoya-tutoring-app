@@ -108,6 +108,27 @@ with sync_playwright() as p:
     assert "同步练" in txt
     shot(page, "46-about-sync")
 
+    # 课文预习卡（观潮试点：重点字/多音字/词语解释/段意/中心思想），课次页与知识点页均渲染
+    page.goto(URL + "#/lesson/chinese-g4up-u1-kp1", wait_until="load"); page.wait_for_timeout(800)
+    assert page.locator(".passage-card").count() == 1, "guanyao lesson missing passage card"
+    assert page.locator(".handout-card").count() == 1, "guanyao lesson missing handout card"
+    ht = page.locator(".handout-card").inner_text()
+    for k in ("预习卡", "预习任务", "重点字", "会写 15 个", "会认 12 个", "氵部 · 15画", "多音字", "本课", "词语解释", "段意总结", "中心思想", "浩浩荡荡", "风号浪吼"):
+        assert k in ht, "handout missing: " + k
+    assert page.locator(".handout-card details").get_attribute("open") is not None, "handout should be open by default"
+    page.locator(".handout-card .passage-sum").click(); page.wait_for_timeout(120)
+    assert page.locator(".handout-card details").get_attribute("open") is None, "handout should collapse on click"
+    page.locator(".handout-card .passage-sum").click(); page.wait_for_timeout(120)
+    page.evaluate("document.querySelector('.handout-card').scrollIntoView()"); page.wait_for_timeout(150)
+    shot(page, "47-lesson-handout")
+    page.goto(URL + "#/topic/cnc_p240", wait_until="load"); page.wait_for_timeout(600)
+    assert page.locator(".handout-card").count() == 1, "guanyao topic missing handout card"
+    assert "段意总结" in page.locator(".handout-card").inner_text()
+    shot(page, "48-topic-handout")
+    # 非观潮课文不出现预习卡
+    page.goto(URL + "#/lesson/chinese-g4up-u1-kp3", wait_until="load"); page.wait_for_timeout(600)
+    assert page.locator(".handout-card").count() == 0, "other lessons should not show handout card"
+
     print("E2E-SYNC OK; errors:", errors if errors else "none")
     assert not errors
     b.close()

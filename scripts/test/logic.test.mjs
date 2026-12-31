@@ -262,6 +262,36 @@ test('同步练数据：课时/题目/知识点讲解与题型覆盖', () => {
   });
 });
 
+test('课文预习卡：观潮 handout 结构与注入位置', () => {
+  const tp = ctx.XDY_SYNC_META.topicPassages || {};
+  const hits = Object.keys(tp).filter((tid) => tp[tid].some((p) => p.title === '观潮' && p.handout && p.handout.id === 'chinese-g4up-p1'));
+  assert.ok(hits.length >= 4, '观潮知识点应挂预习卡，实际 ' + hits.length);
+  const h = tp[hits[0]].find((p) => p.handout).handout;
+  assert.equal(h.title, '观潮');
+  assert.equal(h.write.length, 15);
+  assert.equal(h.recognize.length, 12);
+  assert.ok(h.polyphones.length >= 8 && h.polyphones.every((x) => x.readings.some((r) => r.here)));
+  assert.ok(h.words.length >= 15 && h.words.every((w) => w.w && w.d));
+  assert.equal(h.parts.length, 5);
+  assert.ok(h.theme && h.preview.length >= 3 && h.basis);
+  const volTxt = fs.readFileSync(path.join(ROOT, 'app/data/sync/vol/chinese-4-1.js'), 'utf8');
+  assert.ok((volTxt.match(/"handout":\{"id":"chinese-g4up-p1"/g) || []).length >= 3, '观潮课次应注入 handout');
+});
+
+test('课文预习卡渲染：无 handout 返回空串，有则各区块齐全且转义', () => {
+  assert.equal(XDY.handoutCard({ title: '无' }), '');
+  const html = XDY.handoutCard({ title: '<b>x</b>', handout: {
+    id: 't', title: '<script>alert(1)</script>',
+    preview: ['读3遍'], write: [{ c: '潮', py: 'cháo', rad: '氵', st: 15, words: ['潮水'] }],
+    recognize: [], polyphones: [{ c: '观', readings: [{ py: 'guān', words: ['观潮'], here: true }, { py: 'guàn', words: ['道观'] }] }],
+    words: [{ w: '奇观', d: '少见的景象' }], parts: [{ part: '第1自然段', label: '总起', text: '点题' }], theme: '热爱山河', basis: '测试'
+  } });
+  assert.ok(!html.includes('<script>'), '应转义标题');
+  ['预习卡', '预习任务', '重点字', '潮', '氵部 · 15画', '多音字', '本课', '词语解释', '段意总结', '中心思想', '热爱山河'].forEach((k) => {
+    assert.ok(html.includes(k), '预习卡缺少 ' + k);
+  });
+});
+
 test('同步练判题：判断 / 文字 / 连线 / 词块排序', () => {
   assert.equal(XDY.isCorrect({ type: 'true_false', answer: '对' }, '对'), true);
   assert.equal(XDY.isCorrect({ type: 'true_false', answer: '对' }, '错'), false);
