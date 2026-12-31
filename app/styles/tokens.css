@@ -428,28 +428,15 @@ body.preview .preview-status { display: flex; }
   gap: 8px;
 }
 
-/* 横屏提示：仅矮屏横屏（手机）提示竖屏；平板横屏正常排版 */
+/* 横屏不再锁定竖屏：.rotate-gate 标记始终隐藏（保留 DOM，避免旧壳/旧包引用报错） */
 .rotate-gate {
   position: fixed;
   inset: 0;
   z-index: 80;
   display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 32px;
-  text-align: center;
-  background-color: var(--paper);
-  background-image: radial-gradient(rgba(0, 0, 0, .045) 1px, transparent 1px);
-  background-size: 24px 24px;
 }
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .rotate-gate { display: flex; }
-  .device { display: none; }
-}
-/* 平板横屏：容器铺满，内容与底部导航居中限宽 */
-@media (orientation: landscape) and (min-width: 700px) and (min-height: 521px) and (pointer: coarse) {
+/* 横屏（触屏，宽度 ≥ 700）：容器铺满，内容与底部导航居中限宽，横竖屏都可正常使用 */
+@media (orientation: landscape) and (min-width: 700px) and (pointer: coarse) {
   .device {
     max-width: none;
     border-left: none;
@@ -466,6 +453,11 @@ body.preview .preview-status { display: flex; }
   .tab-wrap { padding-left: 32px; padding-right: 32px; }
   .tab-pill { max-width: 720px; margin-left: auto; margin-right: auto; }
   .sheet-list { max-height: 55vh; }
+}
+/* 手机窄横屏（宽 < 700）：用紧凑内边距，内容直接铺满 */
+@media (orientation: landscape) and (max-width: 699px) and (pointer: coarse) {
+  .device { max-width: none; border-left: none; border-right: none; }
+  .content { padding-left: 14px; padding-right: 14px; }
 }
 @media (min-width: 600px) and (pointer: fine) {
   .device {
