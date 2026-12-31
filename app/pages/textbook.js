@@ -21,6 +21,7 @@
       var cur = currentVolume(ctx);
       var book = XDY.view.book;
       var st = ctx.state;
+      var wide = XDY.isWide();
 
       var h = XDY.topBar(ctx);
       h += "<div class='row between' style='min-height:44px'>" +
@@ -39,11 +40,6 @@
       /* 单元列表 */
       var syncVol = XDY.sync ? XDY.sync.volume(cur.volume.id) : null;
       var syncPending = !!(syncVol && XDY.sync && !XDY.sync.loaded(cur.volume.id));
-      if (syncPending) {
-        var failed = book._syncFail === cur.volume.id;
-        h += "<div class='card empty-state col sync-loading' style='padding:12px'>" +
-          "<div class='t-meta'>" + (failed ? '本册同步练加载失败，检查网络后重新进入本页' : '正在加载本册同步练…') + '</div></div>';
-      }
       var syncByUnit = {};
       var syncExtra = [];
       if (syncVol && !syncPending) {
@@ -57,41 +53,117 @@
           "<span class='t-muted'>" + l.q + ' 题</span></span>' +
           "<span class='t-meta'>去练 →</span></button>";
       }
+      function unitSub(unit, lessons) {
+        var mastered = 0;
+        unit.topics.forEach(function (tid) { if (XDY.topicStatus(st, tid) === 'm') mastered++; });
+        return mastered + '/' + unit.topics.length + ' 已掌握' + (lessons.length ? ' · ' + lessons.length + ' 课' : '');
+      }
+      function topicRows(unit) {
+        var out = '';
+        unit.topics.forEach(function (tid) {
+          var t = XDY.data.topic(tid);
+          if (!t) return;
+          var ts = XDY.topicStatus(st, tid);
+          out += "<button class='topic-row' data-topic='" + tid + "'>" + XDY.svg.dot(ts) +
+            "<span class='col grow' style='gap:2px;text-align:left'><span class='topic-name'>" + XDY.esc(t.name) + '</span>' +
+            "<span class='t-muted'>" + XDY.labels.typeOf(t.type) + (t.domain ? ' · ' + XDY.esc(t.domain) : '') + '</span></span>' +
+            "<span class='t-meta'>" + XDY.labels.statusOf(ts) + '</span></button>';
+        });
+        return out;
+      }
 
       if (book.openInit !== cur.volume.id) {
         book.openInit = cur.volume.id;
         book.open = {};
+        book.sel = null;
         var defUnit = cur.volume.units.length ? cur.volume.units[0].id : null;
         if (ctx.task && ctx.task.kind === 'learn' && ctx.task.topic.volumeId === cur.volume.id) {
           defUnit = ctx.task.topic.unitId;
         }
-        if (defUnit) book.open[defUnit] = true;
+        if (defUnit) { book.open[defUnit] = true; book.sel = defUnit; }
       }
+
+      if (wide) {
+        /* 平板横屏：左列单元列表，右列当前单元内容 */
+        var selId = book.sel;
+        var valid = cur.volume.units.some(function (u) { return u.id === selId; }) ||
+          syncExtra.some(function (g) { return 'x-' + g.unitId === selId; });
+        if (!valid) {
+          selId = cur.volume.units.length ? cur.volume.units[0].id : (syncExtra.length ? 'x-' + syncExtra[0].unitId : null);
+          book.sel = selId;
+        }
+        var left = '', right = '';
+        cur.volume.units.forEach(function (unit) {
+          var lessons = syncByUnit[unit.id] || [];
+          var active = unit.id === selId;
+          left += "<button class='unit unit-pick" + (active ? ' active' : '') + "' data-unit='" + unit.id + "' aria-pressed='" + (active ? 'true' : 'false') + "'>" +
+            "<span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(unit.title) + '</span>' +
+            "<span class='t-muted'>" + unitSub(unit, lessons) + '</span></span></button>';
+        });
+        syncExtra.forEach(function (g) {
+          var xid = 'x-' + g.unitId;
+          var active = xid === selId;
+          left += "<button class='unit unit-pick" + (active ? ' active' : '') + "' data-unit='" + xid + "' aria-pressed='" + (active ? 'true' : 'false') + "'>" +
+            "<span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(g.title || '其他同步练') + '</span>' +
+            "<span class='t-muted'>" + g.lessons.length + ' 课</span></span></button>';
+        });
+        if (syncPending) {
+          var failed = book._syncFail === cur.volume.id;
+          right += "<div class='card empty-state col' style='padding:12px'><div class='t-meta'>" +
+            (failed ? '同步练加载失败，检查网络后重新进入' : '正在加载本册同步练…') + '</div></div>';
+        }
+        var selUnit = null;
+        cur.volume.units.forEach(function (u) { if (u.id === selId) selUnit = u; });
+        if (selUnit) {
+          var selLessons = syncByUnit[selUnit.id] || [];
+          right += "<section class='unit unit-detail'>" +
+            "<div class='unit-head row between'><span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(selUnit.title) + '</span>' +
+            "<span class='t-muted'>" + unitSub(selUnit, selLessons) + '</span></span></div>' +
+            "<div class='unit-body'>" + topicRows(selUnit);
+          if (selLessons.length) {
+            right += "<div class='sync-head'><span class='t-title'>课本同步练</span><span class='t-muted'>" + selLessons.length + ' 课</span></div>';
+            selLessons.forEach(function (l) { right += lessonRow(l); });
+          }
+          right += '</div></section>';
+        } else {
+          syncExtra.forEach(function (g) {
+            if ('x-' + g.unitId !== selId) return;
+            right += "<section class='unit unit-detail'>" +
+              "<div class='unit-head'><span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(g.title || '其他同步练') + '</span>' +
+              "<span class='t-muted'>" + g.lessons.length + ' 课</span></span></div>' +
+              "<div class='unit-body'>";
+            g.lessons.forEach(function (l) { right += lessonRow(l); });
+            right += '</div></section>';
+          });
+        }
+        if (!left) left = "<div class='card empty-state col'><div class='t-meta'>本册暂无单元</div></div>";
+        if (!right) right = "<div class='card empty-state col'><div class='t-meta'>选择左侧单元查看内容</div></div>";
+        h += "<div class='cols2 book-grid'>" +
+          "<div class='col2'>" + left + '</div>' +
+          "<div class='col2'>" + right + '</div>' +
+          '</div>';
+        return h;
+      }
+
+      if (syncPending) {
+        var failedP = book._syncFail === cur.volume.id;
+        h += "<div class='card empty-state col sync-loading' style='padding:12px'>" +
+          "<div class='t-meta'>" + (failedP ? '本册同步练加载失败，检查网络后重新进入本页' : '正在加载本册同步练…') + '</div></div>';
+      }
+
       var open = book.open;
-      var currentGrade = ctx.child.grade;
       cur.volume.units.forEach(function (unit) {
-        var mastered = 0;
-        unit.topics.forEach(function (tid) { if (XDY.topicStatus(st, tid) === 'm') mastered++; });
         var lessons = syncByUnit[unit.id] || [];
         var isOpen = open[unit.id] !== undefined ? open[unit.id] : false;
         h += "<section class='unit'>" +
           "<button class='unit-head row between' data-unit='" + unit.id + "' aria-expanded='" + (isOpen ? 'true' : 'false') + "'>" +
           "<span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(unit.title) + '</span>' +
-          "<span class='t-muted'>" + unit.topics.length + ' 个知识点' + (lessons.length ? ' · ' + lessons.length + ' 课同步练' : '') + ' · 已掌握 ' + mastered + '</span></span>' +
+          "<span class='t-muted'>" + unitSub(unit, lessons) + "</span></span>" +
           "<span class='unit-arrow" + (isOpen ? ' open' : '') + "'>▾</span></button>";
         if (isOpen) {
-          h += "<div class='unit-body'>";
-          unit.topics.forEach(function (tid) {
-            var t = XDY.data.topic(tid);
-            if (!t) return;
-            var ts = XDY.topicStatus(st, tid);
-            h += "<button class='topic-row' data-topic='" + tid + "'>" + XDY.svg.dot(ts) +
-              "<span class='col grow' style='gap:2px;text-align:left'><span class='topic-name'>" + XDY.esc(t.name) + '</span>' +
-              "<span class='t-muted'>" + XDY.labels.typeOf(t.type) + (t.domain ? ' · ' + XDY.esc(t.domain) : '') + '</span></span>' +
-              "<span class='t-meta'>" + XDY.labels.statusOf(ts) + '</span></button>';
-          });
+          h += "<div class='unit-body'>" + topicRows(unit);
           if (lessons.length) {
-            h += "<div class='sync-head'><span class='t-title'>课本同步练</span><span class='t-muted'>聪聪学堂 · " + lessons.length + ' 课</span></div>';
+            h += "<div class='sync-head'><span class='t-title'>课本同步练</span><span class='t-muted'>" + lessons.length + ' 课</span></div>';
             lessons.forEach(function (l) { h += lessonRow(l); });
           }
           h += '</div>';
@@ -105,7 +177,7 @@
         h += "<section class='unit'>" +
           "<button class='unit-head row between' data-unit='" + xid + "' aria-expanded='" + (isOpen ? 'true' : 'false') + "'>" +
           "<span class='col' style='gap:2px;text-align:left'><span class='unit-title'>" + XDY.esc(g.title || '其他同步练') + '</span>' +
-          "<span class='t-muted'>课本同步练 ' + g.lessons.length + ' 课</span></span>" +
+          "<span class='t-muted'>" + g.lessons.length + ' 课</span></span>' +
           "<span class='unit-arrow" + (isOpen ? ' open' : '') + "'>▾</span></button>";
         if (isOpen) {
           h += "<div class='unit-body'>";
@@ -114,8 +186,6 @@
         }
         h += '</section>';
       });
-
-      h += "<div class='t-muted' style='text-align:center;padding:6px 0 4px'>当前 " + currentGrade + '年级 · 可点上方册次切换其他年级</div>';
 
       return h;
     },
@@ -142,6 +212,7 @@
           book.subject = sid;
           book.volumeId = null;
           book.open = {};
+          book.sel = null;
           XDY.log('book_subject', { subject: sid });
           if (location.hash === '#/textbook/' + sid) XDY.render();
           else XDY.go('textbook', sid);
@@ -170,6 +241,7 @@
             var vid = act.slice(4);
             book.volumeId = vid;
             book.open = {};
+            book.sel = null;
             XDY.closeSheet();
             XDY.log('book_volume', { volumeId: vid });
             XDY.render();
@@ -180,6 +252,11 @@
       root.querySelectorAll('[data-unit]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var uid = btn.getAttribute('data-unit');
+          if (XDY.isWide()) {
+            book.sel = uid;
+            XDY.render();
+            return;
+          }
           var curOpen = book.open[uid] !== undefined ? book.open[uid] : false;
           book.open[uid] = !curOpen;
           XDY.render();

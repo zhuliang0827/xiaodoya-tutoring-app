@@ -4,6 +4,8 @@
   var XDY = window.XDY;
   if (!XDY) return;
 
+  var LAST_KEY = 'xiaodoya:v3:hotlast';
+
   function parseVer(v) {
     return String(v || '0').replace(/^v/i, '').split('-')[0].split('.').map(function (n) { return parseInt(n, 10) || 0; });
   }
@@ -64,13 +66,16 @@
     });
   }
 
-  function downloadBundle(found, prev) {
+  function downloadBundle(found, prev, onProgress) {
     var m = found.manifest;
     var paths = Object.keys(m.files || {});
     if (!paths.length) return Promise.reject(new Error('empty manifest'));
     var bases = [found.base].concat((found.bases || []).filter(function (b) { return b !== found.base; }));
     var files = {}, shas = {}, idx = 0;
+    var total = paths.length;
     var canReuse = !!(prev && prev.sha && prev.files);
+
+    function report() { if (onProgress) onProgress(idx, total); }
 
     function fetchFile(p) {
       var i = 0;
@@ -85,6 +90,7 @@
       return tryNext();
     }
 
+    report();
     function step() {
       if (idx >= paths.length) {
         return Promise.resolve({
@@ -98,6 +104,7 @@
       // 与当前已安装热更包中同路径文件哈希一致时，直接复用本地内容，不重复下载
       if (canReuse && prev.sha[p] === meta.sha256 && typeof prev.files[p] === 'string') {
         files[p] = prev.files[p]; shas[p] = meta.sha256;
+        report();
         return step();
       }
       return fetchFile(p).then(function (buf) {
@@ -105,6 +112,7 @@
           if (h !== meta.sha256) throw new Error('checksum mismatch @' + p);
           files[p] = new TextDecoder('utf-8').decode(buf);
           shas[p] = h;
+          report();
           return step();
         });
       });
@@ -119,48 +127,150 @@
     try { localStorage.removeItem('xiaodoya:v3:hotfail'); } catch (e) {}
   }
 
+  /* ---- 更新进度弹窗（锁定，不可误触关闭；带进度条与结果反馈） ---- */
+  var uiActive = false;
+
+  function uiOpen(title) {
+    if (!XDY.sheet) return;
+    XDY.sheet({
+      title: title,
+      locked: true,
+      html: "<div class='upd-body'>" +
+        "<div class='upd-ver' id='upd-ver'></div>" +
+        "<div class='upd-track' id='upd-track' role='progressbar' aria-valuemin='0' aria-valuemax='100' aria-valuenow='0'><div class='upd-fill' id='upd-fill'></div></div>" +
+        "<div class='upd-msg' id='upd-msg' aria-live='polite'></div>" +
+        "<div class='row upd-actions' id='upd-actions'></div>" +
+        '</div>',
+      onAction: function (act) {
+        if (act === 'upd-close') { XDY.closeSheet(); uiActive = false; return; }
+        if (act === 'upd-retry') { XDY.closeSheet(); uiActive = false; check({ manual: true }); return; }
+        if (act === 'upd-reload') { location.reload(); }
+      }
+    });
+    uiActive = true;
+  }
+
+  function uiSet(opts) {
+    if (!uiActive) return;
+    var box = document.getElementById('sheet');
+    if (!box) return;
+    if (opts.title) {
+      var t = box.querySelector('.sheet-title');
+      if (t) t.textContent = opts.title;
+    }
+    var ver = document.getElementById('upd-ver');
+    var fill = document.getElementById('upd-fill');
+    var track = document.getElementById('upd-track');
+    var msg = document.getElementById('upd-msg');
+    var actions = document.getElementById('upd-actions');
+    if (ver && opts.ver !== undefined) ver.textContent = opts.ver;
+    if (fill && opts.pct !== undefined) {
+      var pct = Math.max(0, Math.min(100, opts.pct));
+      fill.style.width = pct + '%';
+      fill.className = 'upd-fill' + (opts.tone ? ' ' + opts.tone : '');
+      if (track) track.setAttribute('aria-valuenow', String(Math.round(pct)));
+    }
+    if (msg && opts.msg !== undefined) msg.textContent = opts.msg;
+    if (actions && opts.actions !== undefined) actions.innerHTML = opts.actions;
+  }
+
+  var RESULT_RETRY = '<button class="badge" data-act="upd-close">关闭</button>' +
+    '<button class="badge soon" data-act="upd-retry">重试</button>';
+
+  function uiError(msg) {
+    uiSet({ title: '更新失败', ver: '', pct: 100, tone: 'error', msg: msg || '未能完成更新，请检查网络后重试', actions: RESULT_RETRY });
+  }
+
+  /* ---- 更新成功重载后提示一次 ---- */
+  function showPostUpdate() {
+    var raw = null;
+    try { raw = localStorage.getItem(LAST_KEY); } catch (e) { return; }
+    if (!raw) return;
+    var rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { rec = null; }
+    if (!rec || !rec.version) { try { localStorage.removeItem(LAST_KEY); } catch (e) {} return; }
+    setTimeout(function () {
+      var boot = window.XDY_BOOT || {};
+      try { localStorage.removeItem(LAST_KEY); } catch (e) {}
+      if (boot.source === 'hot' && boot.activeVersion === rec.version && window.__XDY_READY && XDY.toast) {
+        XDY.toast('已更新到 v' + rec.version);
+      }
+    }, 3000);
+  }
+  showPostUpdate();
+
   var busy = false;
 
   function check(opts) {
     opts = opts || {};
-    if (busy) return Promise.resolve({ status: 'busy' });
+    if (busy) {
+      if (opts.manual && !uiActive) XDY.toast('正在检查更新，请稍候');
+      return Promise.resolve({ status: 'busy' });
+    }
     busy = true;
     var cur = currentInfo();
+    if (opts.manual) {
+      if (!uiActive) uiOpen('检查更新');
+      uiSet({ title: '检查更新', ver: '当前 v' + cur.version, pct: 8, tone: '', msg: '正在检查新版本…', actions: '' });
+    }
     return fetchManifest().then(function (found) {
       var m = found.manifest;
       // 先比较版本：当前版本已不低于线上版本时直接视为最新，清掉旧的失败标记（如 APK 升级后遗留）
       if (cmpVer(m.version, cur.version) <= 0) {
         clearFail();
-        if (opts.manual) XDY.toast('已经是最新版本 v' + cur.version);
+        if (uiActive) {
+          uiSet({ title: '已是最新版本', ver: '当前 v' + cur.version, pct: 100, tone: 'done', msg: '已检查，无需更新', actions: '<button class="badge done" data-act="upd-close">知道了</button>' });
+        }
         return { status: 'latest', version: cur.version };
       }
       if (m.version === failedVersion()) {
-        if (opts.manual) XDY.toast('v' + m.version + ' 更新包异常，已跳过');
+        if (uiActive) {
+          uiSet({ title: '更新已跳过', ver: 'v' + m.version, pct: 100, tone: 'error', msg: 'v' + m.version + ' 上次启动失败，已跳过', actions: '<button class="badge" data-act="upd-close">知道了</button>' });
+        }
         return { status: 'skipped', version: m.version };
       }
-      if (opts.manual) XDY.toast('发现新版本 v' + m.version + '，正在下载…');
+      var route = (XDY.view && XDY.view.name) || '';
+      // 练习中/建档填写中不打断，下次启动生效
+      var canReload = route !== 'practice' && route !== 'onboarding';
+      // 自动检查遇到练习/建档时不弹窗；其余情况（含自动检查）弹进度框提示更新过程
+      var visible = uiActive || canReload;
+      if (visible && !uiActive) uiOpen('发现新版本');
+      var verLine = 'v' + cur.version + ' → v' + m.version;
+      if (visible) uiSet({ title: '发现新版本', ver: verLine, pct: 0, tone: '', msg: '准备下载…', actions: '' });
       var prevP = (window.XDY_HOT && window.XDY_HOT.get) ? window.XDY_HOT.get().catch(function () { return null; }) : Promise.resolve(null);
-      return prevP.then(function (prev) { return downloadBundle(found, prev); }).then(function (rec) {
+      return prevP.then(function (prev) {
+        return downloadBundle(found, prev, function (done, total) {
+          if (!visible) return;
+          var pct = 6 + Math.round(done / total * 88);
+          uiSet({ title: '正在下载更新', ver: verLine, pct: pct, tone: '', msg: '下载并校验 ' + done + ' / ' + total + ' 个文件', actions: '' });
+        });
+      }).then(function (rec) {
         if (!window.XDY_HOT) throw new Error('hot store unavailable');
+        if (visible) uiSet({ title: '正在安装更新', ver: 'v' + rec.version, pct: 96, tone: '', msg: '正在保存并校验…', actions: '' });
         return window.XDY_HOT.put(rec).then(function () {
           XDY.log('hot_downloaded', { from: cur.version, to: rec.version });
-          var route = (XDY.view && XDY.view.name) || '';
-          // 练习中/建档填写中不打断，下次启动生效；其余页面直接重载
-          var canReload = route !== 'practice' && route !== 'onboarding';
+          try { localStorage.setItem(LAST_KEY, JSON.stringify({ version: rec.version, ts: Date.now() })); } catch (e) {}
           if (canReload) {
-            if (opts.manual) XDY.toast('已下载 v' + rec.version + '，马上生效…');
-            setTimeout(function () { location.reload(); }, opts.manual ? 700 : 1300);
-          } else if (opts.manual) {
-            XDY.toast('已下载 v' + rec.version + '，下次打开自动生效');
+            if (visible) uiSet({ title: '更新完成', ver: 'v' + rec.version, pct: 100, tone: 'done', msg: '已安装，正在重启生效…', actions: '' });
+            setTimeout(function () { location.reload(); }, visible ? 1400 : 1300);
+          } else if (visible) {
+            uiSet({ title: '更新完成', ver: 'v' + rec.version, pct: 100, tone: 'done', msg: '已下载，下次打开自动生效', actions: '<button class="badge done" data-act="upd-close">知道了</button>' });
+          } else {
+            XDY.toast('新版本 v' + rec.version + ' 已下载，下次打开生效');
           }
           return { status: 'updated', version: rec.version };
         });
       });
     }).catch(function (e) {
       XDY.log('hot_fail', { msg: (e && e.message) || String(e) });
-      if (opts.manual) XDY.toast('检查更新失败，检查网络后再试');
+      if (uiActive) uiError();
+      else if (opts.manual) XDY.toast('检查更新失败，请检查网络后重试');
       return { status: 'error', error: (e && e.message) || String(e) };
-    }).then(function (r) { busy = false; return r; }, function (e) { busy = false; if (opts.manual) XDY.toast('更新失败'); return { status: 'error' }; });
+    }).then(function (r) { busy = false; return r; }, function () {
+      busy = false;
+      if (uiActive) uiError('更新失败，请重试');
+      return { status: 'error' };
+    });
   }
 
   function autoCheck() {

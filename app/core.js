@@ -1178,20 +1178,22 @@
     var overlay = document.getElementById('overlay');
     var box = document.getElementById('sheet');
     var html = "<div class='row between'><div class='t-display sheet-title'>" + (opts.title || '') + '</div>' +
-      "<button class='badge' data-close='1' aria-label='关闭'>✕</button></div>";
+      (opts.locked ? '' : "<button class='badge' data-close='1' aria-label='关闭'>✕</button>") + '</div>';
     if (opts.body) html += "<div class='t-body'>" + opts.body + '</div>';
     if (opts.html) html += opts.html;
     box.innerHTML = html;
     overlay.classList.add('open');
     box.onclick = function (e) {
-      var close = e.target.closest('[data-close]');
-      if (close) { XDY.closeSheet(); if (opts.onClose) opts.onClose(); return; }
-      if (e.target === overlay) { XDY.closeSheet(); if (opts.onClose) opts.onClose(); return; }
+      if (!opts.locked) {
+        var close = e.target.closest('[data-close]');
+        if (close) { XDY.closeSheet(); if (opts.onClose) opts.onClose(); return; }
+        if (e.target === overlay) { XDY.closeSheet(); if (opts.onClose) opts.onClose(); return; }
+      }
       var act = e.target.closest('[data-act]');
       if (act && opts.onAction) opts.onAction(act.getAttribute('data-act'), act, e);
     };
     overlay.onclick = function (e) {
-      if (e.target === overlay) { XDY.closeSheet(); if (opts.onClose) opts.onClose(); }
+      if (!opts.locked && e.target === overlay) { XDY.closeSheet(); if (opts.onClose) opts.onClose(); }
     };
     if (opts.onMount) opts.onMount(box);
     XDY._sheetOpen = true;
@@ -1295,7 +1297,22 @@
     });
   };
 
+  // 平板横屏宽屏：用于页面级双栏布局（portrait / 手机横屏 / 桌面预览保持单栏）
+  var WIDE_MQ = '(orientation: landscape) and (min-width: 900px) and (pointer: coarse)';
+  XDY.isWide = function () {
+    try { return !!(window.matchMedia && window.matchMedia(WIDE_MQ).matches); } catch (e) { return false; }
+  };
+  XDY._bindWide = function () {
+    if (XDY._wideBound || !window.matchMedia) return;
+    XDY._wideBound = true;
+    var mq = window.matchMedia(WIDE_MQ);
+    var onChange = function () { if (XDY.render) XDY.render(); };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  };
+
   XDY.render = function () {
+    XDY._bindWide();
     var ctx = XDY.context();
     // 错题本里可能留有未加载册次的同步练题：先补加载对应册次再重绘
     if (ctx.state && XDY.load && XDY.load.missingForState && !XDY.load._busy) {
@@ -1310,6 +1327,7 @@
     }
     var page = window.Pages[XDY.view.name] || window.Pages.today;
     var content = document.getElementById('content');
+    content.setAttribute('data-page', XDY.view.name);
     content.innerHTML = page.render(ctx);
     page.bind(content, ctx);
     XDY.renderTabs();

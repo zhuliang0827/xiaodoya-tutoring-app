@@ -23,31 +23,40 @@
   window.Pages.wrong = {
     render: function (ctx) {
       var list = XDY.wrongList(ctx.child.id);
+      var wide = XDY.isWide();
       var h = XDY.topBar(ctx);
 
-      h += "<div class='row between' style='min-height:44px'>" +
+      var titleHtml = "<div class='row between' style='min-height:44px'>" +
         "<div class='row' style='gap:8px'><span class='t-display t-22'>错题本</span>" + XDY.svg.underline('#FF4D6D') + '</div>' +
-        "<span class='badge " + (list.length ? 'error' : 'done') + "'>" + list.length + ' 道待巩固</span></div>';
+        "<span class='badge " + (list.length ? 'error' : 'done') + "'>" + list.length + ' 道</span></div>';
 
       if (!list.length) {
-        h += "<div class='card empty-state col'><div class='t-display t-26'>错题本是空的</div>" +
-          "<div class='t-meta'>做错的题会自动收进来；做对 2 次，就会从这里毕业。</div></div>";
-        return h;
+        return h + titleHtml +
+          "<div class='card empty-state col'><div class='t-display t-26'>错题本是空的</div>" +
+          "<div class='t-meta'>做错的题会收进来，做对 2 次移出。</div></div>";
       }
 
-      h += "<div class='t-meta'>点开可以看答案和解析；做对 2 次自动移出。</div>";
+      var n = Math.min(3, list.length);
+      var reviewBtn = "<button class='cta' id='review-all'><span class='t-display'>全部重做 · " + n + ' 题</span></button>';
 
+      var cards = '';
       list.forEach(function (w) {
         var color = XDY.subjectColor(w.topic.subject);
-        h += "<button class='card pressable wrong-card col' data-wrong='" + w.qid + "'>" +
+        cards += "<button class='card pressable wrong-card col' data-wrong='" + w.qid + "'>" +
           "<div class='row between'><span class='badge' style='background:" + color + "'>" + XDY.subjectName(w.topic.subject) + '</span>' +
-          "<span class='row' style='gap:6px'>" + (w.c ? "<span class='badge soon'>待巩固</span>" : '') +
-          "<span class='badge error'>错 " + w.n + ' 次</span></span></div>' +
+          "<span class='badge error'>错 " + w.n + ' 次</span></div>' +
           "<div class='wrong-prompt'>" + XDY.esc(short(w.question.prompt, 62)) + '</div>' +
           "<div class='t-muted'>" + XDY.esc(w.topic.name) + '</div></button>';
       });
 
-      h += "<div class='bottom-cta'><button class='cta' id='review-all'><span class='t-display'>全部重做 · 最多 3 题</span></button></div>";
+      if (wide) {
+        h += "<div class='cols2 wrong-grid'>" +
+          "<div class='col2'>" + titleHtml + reviewBtn + '</div>' +
+          "<div class='col2'>" + cards + '</div>' +
+          '</div>';
+      } else {
+        h += titleHtml + cards + "<div class='bottom-cta'>" + reviewBtn + '</div>';
+      }
       return h;
     },
 

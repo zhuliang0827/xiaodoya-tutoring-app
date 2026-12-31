@@ -28,7 +28,7 @@
       "<div class='row between'><span class='badge " + st.cls + "'>" + def.label + '</span>' +
       "<span class='t-muted'>" + fmtRange(key) + ' · ' + def.count + ' 题</span></div>' +
       "<div class='task-title'>" + title + '</div>' +
-      "<div class='t-meta'>" + st.text + ' · ' + (type === 'week' ? '课内 10 题 + 课外 5 题' : '课内 20 题 + 课外 10 题') + '</div>' +
+      "<div class='t-meta'>" + st.text + '</div>' +
       "<button class='cta' data-exam-act='" + st.act + "' data-exam-type='" + type + "'><span class='t-display'>" + st.btn + '</span></button>' +
       '</section>';
   }
@@ -45,8 +45,6 @@
         "<div class='row' style='gap:8px'><span class='t-display t-22'>考核</span>" + XDY.svg.underline('#FFC900') + '</div>' +
         "<span class='t-muted'>" + c.grade + '年级' + (c.semester === '上' ? '上册' : '下册') + '</span></div>';
 
-      h += "<div class='t-muted' style='margin:4px 0 8px'>每周一次周考、每月一次月考，按当前册次课内知识 + 课外拓展组卷。每个周期只有一次计分机会，答错的题会自动收进错题本。</div>";
-
       h += card('week', weekRec, '本周考核');
       h += card('month', monthRec, '本月考核');
 
@@ -54,7 +52,7 @@
       h += "<div class='row between section-title'><div class='row' style='gap:8px'>" +
         "<span class='t-display t-22'>考核记录</span>" + XDY.svg.underline('#FF90E8') + '</div></div>';
       if (!hist.length) {
-        h += "<div class='card empty-state col' style='padding:16px'><div class='t-meta'>还没有完成的考核，先完成一次周考吧 ✦</div></div>";
+        h += "<div class='card empty-state col' style='padding:16px'><div class='t-meta'>暂无考核记录</div></div>";
       } else {
         h += "<section class='card col' style='gap:10px'>";
         hist.slice(0, 12).forEach(function (e) {

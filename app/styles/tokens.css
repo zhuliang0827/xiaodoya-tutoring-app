@@ -645,3 +645,42 @@ body.preview .preview-status { display: flex; }
 .divider { height: 0; border-top: 2px dashed rgba(0, 0, 0, .18); margin: 4px 0; }
 .open-item { border-top: 1px dashed rgba(0, 0, 0, .12); }
 .sync-loading .t-meta, .lesson-loading .t-meta { text-align: center; }
+
+/* ================= V4.0.4 精简与双栏 ================= */
+.plan-name { font-size: 13px; font-weight: 700; }
+.plan-meta { margin-left: auto; font-size: 12px; color: var(--ink-3); text-align: right; }
+.plan-arrow { font-size: 16px; color: var(--ink-3); flex: 0 0 auto; }
+
+/* 更新进度弹窗 */
+.upd-body { display: flex; flex-direction: column; gap: 10px; }
+.upd-ver { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.upd-track { height: 16px; border: var(--stroke) solid var(--ink); border-radius: 999px; background: var(--card); overflow: hidden; box-shadow: 2px 2px 0 var(--ink); }
+.upd-fill { height: 100%; width: 0; background: var(--yellow); border-right: 2px solid var(--ink); transition: width .18s ease; }
+.upd-fill.done { background: var(--teal); width: 100%; }
+.upd-fill.error { background: var(--error); }
+.upd-msg { font-size: 13px; line-height: 1.4; color: var(--ink-2); min-height: 18px; }
+.upd-actions { gap: 8px; margin-top: 2px; }
+.upd-actions:empty { display: none; }
+.upd-actions .badge { flex: 1 1 0; min-height: 46px; justify-content: center; }
+
+/* 教材页横屏：左侧单元列表 */
+.unit-pick { display: block; width: 100%; padding: 10px 12px; text-align: left; box-shadow: none; }
+.unit-pick.active { background: #FFF8D6; box-shadow: 3px 3px 0 var(--ink); }
+.unit-detail .unit-head { min-height: 0; }
+
+/* 横屏宽屏（触屏，宽 ≥ 900）：双栏 */
+@media (orientation: landscape) and (min-width: 900px) and (pointer: coarse) {
+  .content[data-page="today"],
+  .content[data-page="textbook"],
+  .content[data-page="wrong"],
+  .content[data-page="report"] {
+    max-width: 1120px;
+    padding-left: 36px;
+    padding-right: 36px;
+  }
+  .cols2 { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+  .col2 { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+  .col2 > * { flex-shrink: 0; }
+  .book-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr); }
+  .book-grid .col2 { gap: 10px; }
+}

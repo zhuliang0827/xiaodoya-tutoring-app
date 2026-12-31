@@ -58,7 +58,7 @@
             "<span class='t-muted'>" + XDY.esc(pt.chapter) + '</span></span>' +
             "<span class='t-meta'>" + (p.s === 'hard' ? '先修' : '相关') + ' →</span></button>';
         });
-        if (rows) h += "<section class='card info-card col'><div class='t-title'>觉得难？可以先看看这些</div>" + rows + '</section>';
+        if (rows) h += "<section class='card info-card col'><div class='t-title'>先修与相关</div>" + rows + '</section>';
       }
 
       /* CTA */
@@ -66,9 +66,9 @@
       if (qs.length) {
         h += "<button class='cta' id='start-practice'><span class='t-display'>" + (st === 'm' ? '再练一次' : '开始练习') + ' · ' + qs.length + ' 题</span></button>';
       } else {
-        h += "<div class='card empty-state' style='padding:16px'><div class='t-meta'>这个知识点暂无题目，先看看讲解吧。</div></div>";
+        h += "<div class='card empty-state' style='padding:16px'><div class='t-meta'>暂无题目</div></div>";
       }
-      h += "<div class='t-muted' style='text-align:center;margin-top:8px'>做对 2 次，这个知识点就算「已掌握」</div></div>";
+      h += '</div>';
 
       return h;
     },

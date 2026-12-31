@@ -174,7 +174,7 @@
       h += "<section class='card info-card col'><div class='row between'><span class='t-title'>App 更新</span>" +
         "<span class='badge'>" + (info.source === 'hot' ? '在线热更新' : '随安装包') + '</span></div>' +
         "<div class='t-body'>当前版本 <span class='t-num'>v" + XDY.esc(info.version) + '</span></div>' +
-        "<div class='t-muted'>热更新只更新页面逻辑与题库/知识点数据，不用重新安装；原生壳或样式改动仍需更新 APK。</div>" +
+        "<div class='t-muted'>热更新更新页面、题库与样式，无需重新安装。</div>" +
         "<button class='badge' id='check-update' style='min-height:44px;justify-content:center'>检查更新</button></section>";
 
       /* 备份与恢复 */
@@ -222,7 +222,6 @@
       var upd = root.querySelector('#check-update');
       if (upd) upd.addEventListener('click', function () {
         if (!XDY.updater) { XDY.toast('当前版本不支持在线更新'); return; }
-        XDY.toast('正在检查更新…');
         XDY.updater.check({ manual: true });
       });
 
