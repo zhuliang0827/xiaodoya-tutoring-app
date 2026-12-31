@@ -80,24 +80,45 @@ def strip_paren(s):
     return re.sub(r'[（(][^）)]*[）)]', '', s)
 
 
-def match_passages(passages, title, un, desc='', claimed=None):
+def cited(pt, text):
+    """text 里是否明确写出《课文名》或《课文名（去掉括号补充）》。"""
+    if not pt or not text:
+        return False
+    if f'《{pt}》' in text:
+        return True
+    base = re.sub(r'[（(].*$', '', pt).strip()
+    return bool(base) and f'《{base}》' in text
+
+
+def passage_rec(p):
+    sents = [str((s or {}).get('text') or '').strip() for s in (p.get('sentences') or [])]
+    sents = [s for s in sents if s]
+    if not sents:
+        return None
+    return {'title': p.get('title') or '', 'author': p.get('author') or '', 'kind': p.get('kind') or 'prose', 'sentences': sents}
+
+
+def match_passages(passages, title, un, desc='', qtext='', claimed=None):
     """按课文标题把聪聪学堂的课文原文（passages.json）挂到同步练课次：
     - 主课文：去掉「（节选）」后标题出现在课次标题里（一课可含多篇，如「古诗三首」）；
       若课次标题匹配到更长的另一篇课文（如「夜书所见」里的「所见」）则不算；
     - 语文园地：同单元的 garden 篇目（日积月累）；
     - 习作例文：同单元的 writing_example 篇目；
-    - 旧版册次（无 curriculumRole）课次标题是技能主题而非课文名，只认大纲知识点描述里
-      明确写出的《课文名》，且每篇只挂到最先引用它的那一课。
+    - 旧版册次（无 curriculumRole）课次标题是技能主题而非课文名，只认大纲知识点描述、
+      课次讲解或题目里明确写出的《课文名》；同一单元多课引用同一篇可重复挂，
+      跨单元只挂最先引用它的那一课（claimed: 课文标题 -> 单元号）。
     """
     nt = norm_txt(title)
     d_raw = desc or ''
-    claimed = claimed or set()
+    q_raw = qtext or ''
+    if claimed is None:
+        claimed = {}
     norms = [(p, norm_txt(strip_paren(p.get('title') or ''))) for p in passages]
     out = []
     for p, pn in norms:
         pt = p.get('title') or ''
         role = p.get('curriculumRole') or ''
-        if role == 'optional' or (not role and pt in claimed):
+        if role == 'optional':
             continue
         hit = False
         if role:
@@ -109,14 +130,20 @@ def match_passages(passages, title, un, desc='', claimed=None):
                 hit = True
             elif role == 'writing_example' and '习作例文' in title and p.get('unitNumber') == un:
                 hit = True
-        elif pt and (f'《{pt}》' in d_raw or (pn and f'《{strip_paren(pt)}》' in d_raw)):
-            hit = True
+        else:
+            first = claimed.get(pt)
+            same_unit = first is None or first == un
+            if same_unit and cited(pt, d_raw):
+                hit = True
+            elif same_unit and cited(pt, q_raw):
+                hit = True
         if not hit:
             continue
-        sents = [str((s or {}).get('text') or '').strip() for s in (p.get('sentences') or [])]
-        sents = [s for s in sents if s]
-        if sents:
-            out.append({'title': pt, 'author': p.get('author') or '', 'kind': p.get('kind') or 'prose', 'sentences': sents})
+        rec = passage_rec(p)
+        if rec:
+            out.append(rec)
+            if not role and pt not in claimed:
+                claimed[pt] = un
     return out
 
 
@@ -129,6 +156,7 @@ def build():
 
     sync_volumes = {}
     lessons_out = {}
+    psg_by_vol = {}
     report = {'volumes': {}, 'missing': [], 'skipped_questions': 0, 'issues': [], 'passages': {}}
 
     for vid, asset in VOLUMES.items():
@@ -148,8 +176,9 @@ def build():
             except Exception as e:
                 report['issues'].append(f'{vid}: bad passages.json {e}')
         psg_used = set()
-        psg_claimed = set()
+        psg_claimed = {}
         psg_attached = 0
+        psg_by_vol[vid] = psg_src
         # 大纲知识点描述：旧版册次里唯一能明确指认课文名的地方（如「通过《绝句》《惠崇春江晚景》…」）
         kp_desc = {}
         for u in outline.get('units') or []:
@@ -231,13 +260,13 @@ def build():
                 ktext = ''
                 if knowledge:
                     ktext = ' '.join([knowledge.get('core') or '', knowledge.get('formula') or '', knowledge.get('tips') or ''] + (knowledge.get('mistakes') or []))
-                mp = match_passages(psg_src, rec['title'], un, desc_of(rec['title']) + ' ' + ktext, psg_claimed)
+                qtext = ' '.join([str(q.get('prompt') or '') for q in qs])
+                mp = match_passages(psg_src, rec['title'], un, desc_of(rec['title']) + ' ' + ktext, qtext, psg_claimed)
                 if mp:
                     rec['passages'] = mp
                     psg_attached += len(mp)
                     for p in mp:
                         psg_used.add(p['title'])
-                        psg_claimed.add(p['title'])
             lessons_out[lid] = rec
             lm = {'id': lid, 'title': d.get('title') or lid, 'kind': kind, 'q': len(qs)}
             counts['lessons'] += 1; counts['questions'] += len(qs); counts[kind] += 1
@@ -277,6 +306,39 @@ def build():
              'questions': sum(v['questions'] for v in report['volumes'].values()),
              'volumes': len(report['volumes']), 'missing': len(report['missing'])}
     report['totals'] = total
+
+    # 知识点练习页（app/data/curriculum/topics.js）里标题/章节/讲解写到《课文名》的语文知识点，也挂上课文原文
+    topic_passages = {}
+    topics_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app', 'data', 'curriculum', 'topics.js')
+    if os.path.exists(topics_path):
+        try:
+            ts = open(topics_path, encoding='utf-8').read()
+            tjson = ts[ts.index('=', ts.index('window.')) + 1:].strip().rstrip(';')
+            topics = json.loads(tjson)
+            for tid, t in topics.items():
+                if t.get('subject') != 'chinese':
+                    continue
+                arr = psg_by_vol.get(t.get('volumeId')) or []
+                if not arr:
+                    continue
+                text = ' '.join([t.get('name') or '', t.get('chapter') or '', t.get('description') or ''])
+                chapter = t.get('chapter') or ''
+                out = []
+                for p in arr:
+                    pt = p.get('title') or ''
+                    if p.get('curriculumRole') == 'optional':
+                        continue
+                    base = re.sub(r'[（(].*$', '', pt).strip()
+                    if cited(pt, text) or (base and len(base) >= 2 and base in chapter):
+                        rec = passage_rec(p)
+                        if rec and not any(x['title'] == rec['title'] for x in out):
+                            out.append(rec)
+                if out:
+                    topic_passages[tid] = out
+        except Exception as e:
+            report['issues'].append(f'topics passages: {e}')
+    report['topics_passages'] = len(topic_passages)
+
     meta_obj = {
         'schemaVersion': 1,
         'generatedAt': time.strftime('%Y-%m-%d'),
@@ -289,7 +351,8 @@ def build():
             'modifications': '仅提取六三制语数英各册 lesson 的题目与知识点讲解，以及语文各册课文原文 passages（去掉音频、分数与课本图片）；按单元挂接到现有册次；统一题型与字段。'
         },
         'stats': total,
-        'volumes': sync_volumes
+        'volumes': sync_volumes,
+        'topicPassages': topic_passages
     }
     os.makedirs(OUT_DIR, exist_ok=True)
     vol_dir = os.path.join(OUT_DIR, 'vol')

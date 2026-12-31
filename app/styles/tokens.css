@@ -531,6 +531,11 @@ body.preview .preview-status { display: flex; }
 .check-item { display: flex; gap: 8px; align-items: flex-start; }
 .check-ico { flex: 0 0 20px; margin-top: 1px; }
 .diag-box { margin-top: 2px; padding: 8px 10px; border-left: 4px solid var(--yellow); background: rgba(255, 201, 0, .14); border-radius: 0 4px 4px 0; display: flex; flex-direction: column; gap: 4px; }
+.diag-ans { margin-top: 2px; }
+.diag-ans summary { cursor: pointer; list-style: none; }
+.diag-ans summary::-webkit-details-marker { display: none; }
+.diag-ans summary::before { content: '▸ '; }
+.diag-ans[open] summary::before { content: '▾ '; }
 .prereq-row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 0; text-align: left; width: 100%; border-top: 1px dashed rgba(0, 0, 0, .12); }
 .bottom-cta { margin-top: auto; padding-top: 10px; }
 .bottom-cta .cta { width: 100%; }

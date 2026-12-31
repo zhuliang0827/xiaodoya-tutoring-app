@@ -28,6 +28,31 @@
         "<span class='badge " + (st === 'm' ? 'done' : st === 'l' ? 'soon' : '') + "'>" + XDY.labels.statusOf(st) + '</span>' +
         '</div>';
 
+      /* 课文原文（来自聪聪学堂 passages，仅语文知识点） */
+      var tmeta = window.XDY_SYNC_META || {};
+      var psg = (tmeta.topicPassages && tmeta.topicPassages[id]) || [];
+      if (psg.length) {
+        var psgNames = psg.map(function (p) { return '《' + p.title + '》'; }).join(' ');
+        h += "<section class='card info-card col passage-card'>" +
+          "<details class='passage-details' open>" +
+          "<summary class='passage-sum'><span class='t-title'>课文原文</span>" +
+          "<span class='passage-sum-right'><span class='t-meta'>" + XDY.esc(psgNames) + "</span>" +
+          "<span class='passage-arrow' aria-hidden='true'>▾</span></span></summary>" +
+          "<div class='passage-list'>";
+        psg.forEach(function (p) {
+          h += "<div class='passage-item'>" +
+            "<div class='passage-head'><span class='passage-name'>" + XDY.esc(p.title) + '</span>' +
+            (p.author ? "<span class='t-meta'>" + XDY.esc(p.author) + '</span>' : '') + '</div>';
+          if (p.kind === 'poem' || p.kind === 'ancient_poem') {
+            (p.sentences || []).forEach(function (s) { h += "<div class='passage-line'>" + XDY.esc(s) + '</div>'; });
+          } else {
+            h += "<p class='passage-text'>" + XDY.esc((p.sentences || []).join('')) + '</p>';
+          }
+          h += '</div>';
+        });
+        h += '</div></details></section>';
+      }
+
       /* 掌握标准 */
       h += "<section class='card info-card col'>" +
         "<div class='row' style='gap:6px'><span class='t-title'>学会这个，我能……</span></div>";
@@ -41,7 +66,9 @@
       h += "<section class='card info-card col'>" +
         "<div class='t-title'>一句话讲解</div>" +
         "<div class='t-body'>" + XDY.esc(t.description || '暂无讲解。') + '</div>' +
-        (t.diagnostic && t.diagnostic.q ? "<div class='diag-box'><div class='t-muted'>先想一想</div><div class='t-body' style='font-weight:600'>" + XDY.esc(t.diagnostic.q) + '</div></div>' : '') +
+        (t.diagnostic && t.diagnostic.q ? "<div class='diag-box'><div class='t-muted'>先想一想</div><div class='t-body' style='font-weight:600'>" + XDY.esc(t.diagnostic.q) + '</div>' +
+          (t.diagnostic.a ? "<details class='diag-ans'><summary class='t-meta'>看解析</summary><div class='t-body'>" + XDY.esc(t.diagnostic.a) + '</div></details>' : '') +
+          '</div>' : '') +
         '</section>';
 
       /* 先修 */
