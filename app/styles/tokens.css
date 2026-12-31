@@ -428,7 +428,7 @@ body.preview .preview-status { display: flex; }
   gap: 8px;
 }
 
-/* 横屏提示 */
+/* 横屏提示：仅矮屏横屏（手机）提示竖屏；平板横屏正常排版 */
 .rotate-gate {
   position: fixed;
   inset: 0;
@@ -444,9 +444,28 @@ body.preview .preview-status { display: flex; }
   background-image: radial-gradient(rgba(0, 0, 0, .045) 1px, transparent 1px);
   background-size: 24px 24px;
 }
-@media (orientation: landscape) and (min-width: 700px) and (pointer: coarse) {
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .rotate-gate { display: flex; }
   .device { display: none; }
+}
+/* 平板横屏：容器铺满，内容与底部导航居中限宽 */
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 521px) and (pointer: coarse) {
+  .device {
+    max-width: none;
+    border-left: none;
+    border-right: none;
+  }
+  .content {
+    width: 100%;
+    max-width: 880px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .tab-wrap { padding-left: 32px; padding-right: 32px; }
+  .tab-pill { max-width: 720px; margin-left: auto; margin-right: auto; }
+  .sheet-list { max-height: 55vh; }
 }
 @media (min-width: 600px) and (pointer: fine) {
   .device {

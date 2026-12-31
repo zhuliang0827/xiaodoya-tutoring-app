@@ -1,5 +1,5 @@
 /* PWA 预览用缓存 */
-const CACHE = 'xiaodoya-v4.0-preview-2';
+const CACHE = 'xiaodoya-v4.0-preview-3';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './styles/tokens.css',
