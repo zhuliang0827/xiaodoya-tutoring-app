@@ -1205,35 +1205,30 @@
     XDY._sheetOpen = false;
   };
 
-  /* 家长验证：修改档案 / 清除数据 / 恢复备份前的简单算术门 */
+  /* 家长验证：修改档案 / 清除数据 / 恢复备份 / 进入家长中心前的密码门 */
+  var PARENT_PASSWORD = '19900701';
   XDY.parentGate = function (reason, onPass) {
-    var a = 12 + Math.floor(Math.random() * 18);
-    var b = 3 + Math.floor(Math.random() * 7);
-    var c = 1 + Math.floor(Math.random() * 9);
-    var ans = a * b - c;
     XDY.sheet({
       title: '家长验证',
-      body: (reason || '请确认是家长在操作') + '：算一下下面这道题。',
-      html: "<div style='font-family:var(--font-num);font-size:28px;font-weight:700;text-align:center;padding:6px 0' aria-label='验证题'>" +
-        a + ' × ' + b + ' − ' + c + ' = ?</div>' +
-        "<input class='input' id='gate-ans' inputmode='numeric' autocomplete='off' placeholder='输入答案' />" +
+      body: (reason || '请确认是家长在操作') + '：请输入家长密码。',
+      html: "<input class='input' id='gate-pwd' type='password' inputmode='numeric' autocomplete='off' maxlength='16' placeholder='输入家长密码' aria-label='家长密码' />" +
         "<div class='row' style='gap:8px'><button class='badge grow' style='min-height:46px' data-act='gate-cancel'>取消</button>" +
         "<button class='badge soon grow' style='min-height:46px' data-act='gate-ok'>确认</button></div>",
       onMount: function (box) {
-        var el = box.querySelector('#gate-ans');
+        var el = box.querySelector('#gate-pwd');
         if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') box.querySelector('[data-act="gate-ok"]').click(); });
       },
       onAction: function (act) {
         if (act === 'gate-cancel') { XDY.closeSheet(); return; }
         if (act !== 'gate-ok') return;
-        var el = document.getElementById('gate-ans');
+        var el = document.getElementById('gate-pwd');
         var val = String(el ? el.value : '').replace(/\s+/g, '');
-        if (val === String(ans)) {
+        if (val === PARENT_PASSWORD) {
           XDY.closeSheet();
           XDY.log('parent_gate_pass', {});
           onPass();
         } else {
-          XDY.toast('答案不对，再算一次');
+          XDY.toast('密码不对，请重试');
           if (el) { el.value = ''; el.focus(); }
         }
       }

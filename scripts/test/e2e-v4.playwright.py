@@ -11,11 +11,9 @@ EXE = os.environ.get("CHROME_PATH") or None
 errors = []
 
 def gate_answer(page):
-    text = page.locator(".sheet [aria-label='验证题']").inner_text()
-    m = re.match(r"\s*(\d+)\s*×\s*(\d+)\s*−\s*(\d+)\s*=", text)
-    assert m, "gate text: " + text
-    ans = int(m.group(1)) * int(m.group(2)) - int(m.group(3))
-    page.fill("#gate-ans", str(ans))
+    page.wait_for_selector("#gate-pwd", timeout=3000)
+    assert page.get_attribute("#gate-pwd", "type") == "password"
+    page.fill("#gate-pwd", "19900701")
     page.click('[data-act="gate-ok"]')
     page.wait_for_timeout(250)
 

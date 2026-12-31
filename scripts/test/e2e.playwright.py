@@ -14,15 +14,12 @@ EXE = os.environ.get("CHROME_PATH") or None
 errors = []
 
 def gate_answer(page, expect_ok=True):
-    """读取家长验证算式并作答"""
-    text = page.locator(".sheet [aria-label='验证题']").inner_text()
-    m = re.match(r"\s*(\d+)\s*×\s*(\d+)\s*−\s*(\d+)\s*=", text)
-    assert m, "gate text: " + text
-    ans = int(m.group(1)) * int(m.group(2)) - int(m.group(3))
-    page.fill("#gate-ans", str(ans if expect_ok else ans + 1))
+    """家长验证：输入密码（默认 19900701）"""
+    page.wait_for_selector("#gate-pwd", timeout=3000)
+    assert page.get_attribute("#gate-pwd", "type") == "password"
+    page.fill("#gate-pwd", "19900701" if expect_ok else "00000000")
     page.click('[data-act="gate-ok"]')
     page.wait_for_timeout(250)
-    return ans
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=EXE) if EXE else p.chromium.launch()
@@ -105,7 +102,7 @@ with sync_playwright() as p:
     page.goto(URL + "#/about", wait_until="load"); page.wait_for_timeout(500)
     page.locator("[data-edit]").first.click(); page.wait_for_timeout(250)
     gate_answer(page, expect_ok=False)
-    assert "答案不对" in page.locator("#toast").inner_text()
+    assert "密码不对" in page.locator("#toast").inner_text()
     gate_answer(page)
     page.wait_for_timeout(300)
     assert page.evaluate("location.hash").startswith("#/onboarding/")
