@@ -271,7 +271,11 @@
     var packs = [];
     ['chinese', 'english'].forEach(function (sid) {
       if (sid === 'english' && child.grade < 3) return;
-      packQuestions(sid).forEach(function (q) { if (!ex[q.id]) packs.push(q); });
+      packQuestions(sid).forEach(function (q) {
+        if (ex[q.id]) return;
+        if (q.grade && q.grade > child.grade) return; // 只出到当前年级及以下
+        packs.push(q);
+      });
     });
     for (var i = packs.length - 1; i > 0; i--) {
       var j = Math.floor(r() * (i + 1));

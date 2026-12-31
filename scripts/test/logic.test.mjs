@@ -385,14 +385,68 @@ test('数学生成器：确定性、答案正确、按年级可选', () => {
   assert.equal(XDY.data.topic('extra:math_g2_mul').pseudo, true);
 });
 
-test('静态拓展题包：语文 30 + 英语 30 种子题可解析', () => {
+test('静态拓展题包：语文 150 + 英语 150 题可解析且题目自洽', () => {
   const packs = ctx.XDY_EXTRA_PACKS;
-  assert.equal(packs.chinese.length, 30);
-  assert.equal(packs.english.length, 30);
+  assert.equal(packs.chinese.length, 150);
+  assert.equal(packs.english.length, 150);
+  const ids = new Set();
+  const grades = {};
+  ['chinese', 'english'].forEach(function (sid) {
+    const prompts = new Set();
+    packs[sid].forEach(function (q) {
+      assert.ok(q.id && !ids.has(q.id), 'id 唯一：' + q.id);
+      ids.add(q.id);
+      assert.ok(['basic', 'standard', 'advanced', 'challenge'].indexOf(q.difficulty) >= 0, q.id + ' difficulty');
+      assert.ok(q.skill && q.prompt && q.explain, q.id + ' 字段完整');
+      if (q.grade !== undefined) {
+        assert.ok(q.grade >= 1 && q.grade <= 6, q.id + ' grade 1-6');
+        const k = sid + ':' + q.grade;
+        grades[k] = (grades[k] || 0) + 1;
+      }
+      assert.equal(prompts.has(q.prompt), false, q.id + ' 题干与前面重复：' + q.prompt);
+      prompts.add(q.prompt);
+      if (q.type === 'choice') {
+        assert.equal(q.choices.length, 4, q.id + ' 4 个选项');
+        const keys = q.choices.map(c => c.key);
+        assert.equal(keys.join(','), 'A,B,C,D', q.id + ' 选项 key');
+        assert.equal(new Set(q.choices.map(c => c.text)).size, 4, q.id + ' 选项不重复');
+        assert.ok(keys.indexOf(q.answer) >= 0, q.id + ' answer 在选项中');
+      } else {
+        assert.equal(q.type, 'true_false', q.id + ' type');
+        assert.ok(q.answer === '对' || q.answer === '错', q.id + ' true_false answer');
+      }
+    });
+  });
+  // 新题按年级分布：语文 1-6 年级各 20 题；英语 3-6 年级各 30 题
+  [1, 2, 3, 4, 5, 6].forEach(g => assert.equal(grades['chinese:' + g], 20, '语文 grade ' + g));
+  [3, 4, 5, 6].forEach(g => assert.equal(grades['english:' + g], 30, '英语 grade ' + g));
   const q = XDY.data.questionById('extra:cn01');
   assert.ok(q && q.q.id === 'extra:cn01' && q.topicId.indexOf('extra:chinese:') === 0);
   const list = XDY.data.questions('extra:chinese:成语');
   assert.ok(list.length >= 1 && list.every(x => x.id.indexOf('extra:') === 0));
+});
+
+test('静态拓展题包：新题按年级过滤（只出当前年级及以下）', () => {
+  function packQs(grade) {
+    const child = { id: 'kidG' + grade, grade: grade, semester: '上' };
+    const seen = {};
+    for (let i = 0; i < 150; i++) {
+      XDY.extra.pickExtra(child, 24, 'g' + grade + '-' + i, []).forEach(q => {
+        if (q.id.indexOf('extra:cn') === 0 || q.id.indexOf('extra:en') === 0) seen[q.id] = q;
+      });
+    }
+    return seen;
+  }
+  const g1 = packQs(1);
+  Object.keys(g1).forEach(id => assert.ok(!g1[id].grade || g1[id].grade <= 1, id + ' 不应出现在一年级'));
+  assert.ok(g1['extra:cn31'], '一年级应能抽到一年级新题');
+  assert.equal(g1['extra:cn71'], undefined, '一年级不应抽到三年级新题（cn71）');
+  assert.equal(Object.keys(g1).some(id => id.indexOf('extra:en') === 0), false, '一年级没有英语题');
+  const g6 = packQs(6);
+  Object.keys(g6).forEach(id => assert.ok(!g6[id].grade || g6[id].grade <= 6));
+  assert.ok(g6['extra:cn131'], '六年级应能抽到六年级语文新题');
+  assert.ok(g6['extra:en121'], '六年级应能抽到六年级英语新题');
+  assert.ok(Object.keys(g6).length > Object.keys(g1).length, '高年级可见题池应更大');
 });
 
 test('课外一套题：数量、确定性、一半生成题 + 静态题 + 跨册挑战、排除已用', () => {
