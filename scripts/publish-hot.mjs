@@ -40,7 +40,9 @@ const VOL_DIR = path.join(APP, 'data/sync/vol');
 const VOL_FILES = fs.existsSync(VOL_DIR)
   ? fs.readdirSync(VOL_DIR).filter((f) => f.endsWith('.js')).sort().map((f) => 'data/sync/vol/' + f)
   : [];
-const ALL_FILES = HOT_FILES.concat(VOL_FILES);
+// 样式：热更包里带 styles/tokens.css，启动时由 app.js 注入 <style> 覆盖 APK 内置样式（旧壳 4.0.0 也能用）
+const STYLE_FILES = ['styles/tokens.css'];
+const ALL_FILES = HOT_FILES.concat(STYLE_FILES, VOL_FILES);
 
 function arg(name) {
   const i = process.argv.indexOf('--' + name);

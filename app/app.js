@@ -6,6 +6,22 @@
     window.Capacitor.isNativePlatform());
   document.body.classList.add(isNative ? 'native' : 'preview');
 
+  // 热更新样式：热更包里带 styles/tokens.css 时注入 <style> 并停用 index.html 的 <link>，
+  // 热更 CSS 完整替代 APK 内置样式（可增、改、删规则）。旧壳 4.0.0 也能用（boot 不校验 CSS，由这里读取 hotFiles）。
+  (function applyHotCss() {
+    var boot = window.XDY_BOOT;
+    if (!boot || boot.source !== 'hot' || !boot.hotFiles) return;
+    var css = boot.hotFiles['styles/tokens.css'];
+    if (typeof css !== 'string' || !css) return; // 旧热更包无 CSS：继续用 APK 内置样式
+    var link = document.querySelector('link[rel="stylesheet"][href$="styles/tokens.css"]');
+    if (link) link.disabled = true;
+    var st = document.createElement('style');
+    st.id = 'xdy-hot-css';
+    st.setAttribute('data-src', 'styles/tokens.css');
+    st.textContent = css;
+    document.head.appendChild(st);
+  })();
+
   XDY.init();
 
   var focus = new URLSearchParams(location.search).get('focus');
