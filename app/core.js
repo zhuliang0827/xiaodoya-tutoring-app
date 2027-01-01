@@ -864,7 +864,7 @@
       var it = {
         id: 'o' + Date.now() + Math.floor(Math.random() * 1000),
         qid: item.qid || '', topicId: item.topicId || '', prompt: item.prompt || '',
-        text: String(item.text || '').slice(0, 500), ref: item.ref || '',
+        text: String(item.text || '').slice(0, 1000), ref: item.ref || '',
         t: Date.now(), status: 'pending', ok: null, comment: ''
       };
       st.open.push(it);

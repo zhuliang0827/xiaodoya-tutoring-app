@@ -184,9 +184,9 @@
     return q;
   }
 
-  /* ---------- 静态拓展题包（语文 / 英语 / 数学应用题 / 英语阅读理解） ---------- */
-  var PACK_SUBJECT = { english_reading: 'english' };
-  var PACK_IDS = ['chinese', 'english', 'math', 'english_reading'];
+  /* ---------- 静态拓展题包（语文 / 英语 / 数学应用题 / 英语阅读理解 / 语文阅读理解 / 语文习作） ---------- */
+  var PACK_SUBJECT = { english_reading: 'english', chinese_reading: 'chinese', chinese_writing: 'chinese' };
+  var PACK_IDS = ['chinese', 'english', 'math', 'english_reading', 'chinese_reading', 'chinese_writing'];
   function packQuestions(subject) {
     var packs = window.XDY_EXTRA_PACKS || {};
     var list = packs[subject] || [];
@@ -270,7 +270,7 @@
       q.topicId = 'extra:' + sk;
       out.push(q);
     }
-    // 静态拓展题（语文/英语/数学应用题/英语阅读理解）
+    // 静态拓展题（语文/英语/数学应用题/英语阅读理解/语文阅读理解/语文习作）
     var packs = [];
     PACK_IDS.forEach(function (sid) {
       if ((sid === 'english' || sid === 'english_reading') && child.grade < 3) return;

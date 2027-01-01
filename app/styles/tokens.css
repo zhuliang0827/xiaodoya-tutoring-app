@@ -585,6 +585,11 @@ body.preview .preview-status { display: flex; }
 .q-passage-wrap { background: #F7F3E6; border: var(--stroke) solid var(--ink); border-radius: var(--radius-card); padding: 10px 12px; max-height: 240px; overflow-y: auto; }
 .q-passage-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; margin-bottom: 6px; }
 .q-passage { font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.q-req-box { background: #F7F3E6; border: var(--stroke) solid var(--ink); border-radius: var(--radius-card); padding: 10px 12px; font-size: 14px; line-height: 1.6; white-space: pre-line; }
+.q-req-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.q-rubric { border: var(--stroke) dashed var(--ink); border-radius: var(--radius-card); padding: 10px 12px; font-size: 13px; line-height: 1.6; white-space: pre-line; }
+.fb-ref { background: #F7F3E6; border: var(--stroke) solid var(--ink); border-radius: var(--radius-card); padding: 10px 12px; font-size: 14px; line-height: 1.6; white-space: pre-line; }
+.fb-ref-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
 .result-hero { padding: 18px 14px; gap: 6px; align-items: center; text-align: center; }
 .result-score { font-size: 46px; line-height: 1.1; }
 .result-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; }

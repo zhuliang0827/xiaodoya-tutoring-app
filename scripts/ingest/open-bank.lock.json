@@ -27,6 +27,22 @@
           "bytes": 2734841
         }
       }
+    },
+    "原创语文题库（AI 辅助编写）": {
+      "name": "小豆芽原创语文题库（阅读理解现代文 + 习作）",
+      "url": "",
+      "license": "原创（项目自有，无第三方版权）",
+      "sourceType": "original",
+      "file": "scripts/ingest/open-bank-zh.json",
+      "sha256": "c5098aebecaefa68cfaecd965fcc829e3766d34ac6964041c877d41f45f85edc",
+      "note": "未找到许可明确且适配小学的语文阅读/习作外部开放题库，故此部分为本项目原创编写；来源字段如实标注“小豆芽原创”，不声称任何第三方许可。"
+    },
+    "公版古文（古诗文数据库核对）": {
+      "name": "公版小古文原文（韩非子/山海经/世说新语/列子/孟子）",
+      "url": "https://github.com/ban-ge/chinese-poetry",
+      "license": "原文公版（作者逝世逾两千年）；注释、题目、答案与解析为原创",
+      "sourceType": "public_domain",
+      "note": "原文用 ban-ge/chinese-poetry（MIT，数据文件仅作原文核对，不复制其译文/赏析）核对；各篇 sourceUrl 指向 ctext.org 对应篇目。"
     }
   }
 }

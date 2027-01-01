@@ -5,8 +5,9 @@
   data-src/open-bank/gsm8k_zh/GSM8K_zh.json   meta-math/GSM8K_zh  MIT
   data-src/open-bank/quest/train.csv          The Learning Agency Lab / Quest  CC BY 4.0
   data-src/open-bank/quest/source_texts.csv   同上
+  scripts/ingest/open-bank-zh.json            语文阅读理解（原创短文 + 公版小古文）与习作（原创），随仓库维护
 输出：
-  app/data/extra/packs.js   追加 math / english_reading 两个题包（标记区间内可重复生成）
+  app/data/extra/packs.js   追加 math / english_reading / chinese_reading / chinese_writing 四个题包（标记区间内可重复生成）
   scripts/ingest/open-bank-report.json
   scripts/ingest/open-bank-review.json
 用法：python3 scripts/ingest/build-open-bank.py
@@ -16,6 +17,7 @@ import csv, hashlib, json, os, re, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SRC = os.path.join(ROOT, 'data-src', 'open-bank')
 PACKS = os.path.join(ROOT, 'app', 'data', 'extra', 'packs.js')
+ZH_SRC = os.path.join(ROOT, 'scripts', 'ingest', 'open-bank-zh.json')
 REPORT = os.path.join(ROOT, 'scripts', 'ingest', 'open-bank-report.json')
 REVIEW = os.path.join(ROOT, 'scripts', 'ingest', 'open-bank-review.json')
 MARK_START = '  /* open-bank:start（scripts/ingest/build-open-bank.py 生成，勿手改） */\n'
@@ -341,12 +343,127 @@ def build_english_reading(existing, target_q=12):
     return out, stats, review_items
 
 
+# ---------- 语文阅读理解 / 习作（原创 + 公版古文） ----------
+ZH_MIN_SAMPLE = {3: 250, 4: 350, 5: 400, 6: 450}
+
+
+def build_zh(existing):
+    """读取 scripts/ingest/open-bank-zh.json，校验后转为题库条目。
+    来源如实标注：原创内容 sourceType=original、sourceUrl 为空；小古文原文 sourceType=public_domain。"""
+    raw = json.load(open(ZH_SRC, encoding='utf-8'))
+    errs = []
+    seen_ids = set()
+    seen_prompts = set()
+
+    def chk(cond, msg):
+        if not cond:
+            errs.append(msg)
+
+    reading_qs, writing_qs = [], []
+    for block in raw['reading']:
+        p = block['passage']
+        chk(p.get('sourceType') in ('original', 'public_domain'), 'passage sourceType: %s' % p.get('id'))
+        if p.get('sourceType') == 'original':
+            chk(p.get('source') == '小豆芽原创' and p.get('sourceUrl') == '', '原创短文来源字段异常: %s' % p.get('id'))
+        else:
+            chk(str(p.get('sourceUrl', '')).startswith('https://ctext.org/'), '公版原文缺来源链接: %s' % p.get('id'))
+        chk(len(p.get('text', '')) >= 60, '短文过短: %s' % p.get('id'))
+        chk(p.get('license'), '缺 license: %s' % p.get('id'))
+        qs = block['questions']
+        chk(len(qs) >= 3, '短文题目不足 3 题: %s' % p.get('id'))
+        chk(any(q.get('type') == 'open' for q in qs), '短文缺主观开放题: %s' % p.get('id'))
+        for q in qs:
+            chk(q.get('id') not in seen_ids, '重复 id: %s' % q.get('id'))
+            seen_ids.add(q.get('id'))
+            chk(q.get('grade') == p.get('grade'), '题目年级与短文不一致: %s' % q.get('id'))
+            np = norm_prompt(q.get('prompt'))
+            chk(np not in existing and np not in seen_prompts, '题干与现有/新增题目重复: %s' % q.get('id'))
+            seen_prompts.add(np)
+            chk(len(q.get('explain', '')) >= 6, '缺解析: %s' % q.get('id'))
+            if q.get('type') == 'choice':
+                keys = [c.get('key') for c in q.get('choices', [])]
+                chk(len(keys) >= 2 and len(set(keys)) == len(keys), '选项键异常: %s' % q.get('id'))
+                chk(q.get('answer') in keys, '答案不在选项内: %s' % q.get('id'))
+            elif q.get('type') == 'open':
+                chk(q.get('ref') and q.get('answer') == q.get('ref'), '开放题缺参考答案: %s' % q.get('id'))
+                chk(q.get('refReveal') is True, '开放题未标记 refReveal: %s' % q.get('id'))
+            else:
+                chk(False, '未知题型: %s' % q.get('id'))
+            item = {
+                'id': q['id'], 'grade': q['grade'], 'skill': '阅读理解', 'skillName': '阅读理解',
+                'difficulty': q.get('difficulty', 'standard'), 'type': q['type'],
+                'passageId': p['id'], 'passageTitle': p['title'], 'passageAuthor': p.get('author', ''),
+                'passage': p['text'], 'prompt': q['prompt'],
+            }
+            if q['type'] == 'choice':
+                item['choices'] = q['choices']
+                item['answer'] = q['answer']
+            else:
+                item['answer'] = q['ref']
+                item['ref'] = q['ref']
+                item['refReveal'] = True
+            item['explain'] = q['explain']
+            item['source'] = p['source']
+            item['sourceUrl'] = p.get('sourceUrl', '')
+            item['license'] = p['license']
+            item['sourceType'] = p['sourceType']
+            reading_qs.append(item)
+
+    for w in raw['writing']:
+        wid = w.get('id', '')
+        chk(wid not in seen_ids, '重复 id: %s' % wid)
+        seen_ids.add(wid)
+        chk(1 <= w.get('grade', 0) <= 6, '习作年级异常: %s' % wid)
+        for k in ('title', 'prompt', 'requirements', 'rubric', 'sample', 'explain'):
+            chk(bool(str(w.get(k, '')).strip()), '习作缺字段 %s: %s' % (k, wid))
+        np = norm_prompt(w.get('prompt'))
+        chk(np not in existing and np not in seen_prompts, '习作题干重复: %s' % wid)
+        seen_prompts.add(np)
+        if w.get('grade') in ZH_MIN_SAMPLE:
+            chk(len(w.get('sample', '')) >= ZH_MIN_SAMPLE[w['grade']], '范文不足%d字: %s' % (ZH_MIN_SAMPLE[w['grade']], wid))
+        w_source = w.get('source', '小豆芽原创')
+        w_license = w.get('license', raw['meta']['originalLicense'])
+        chk(w_source == '小豆芽原创' and w.get('sourceUrl', '') == '', '习作来源字段须为原创: %s' % wid)
+        chk(w_license == raw['meta']['originalLicense'], '习作许可字段异常: %s' % wid)
+        writing_qs.append({
+            'id': wid, 'grade': w['grade'], 'skill': '习作', 'skillName': '习作',
+            'difficulty': w.get('difficulty', 'standard'), 'type': 'open', 'kind': 'writing',
+            'title': w['title'], 'prompt': w['prompt'], 'requirements': w['requirements'], 'rubric': w['rubric'],
+            'sample': w['sample'], 'answer': w['sample'], 'ref': w['sample'], 'explain': w['explain'], 'refReveal': True,
+            'source': w_source, 'sourceUrl': '', 'license': w_license, 'sourceType': 'original',
+        })
+
+    if errs:
+        raise SystemExit('语文题库校验失败：\n  ' + '\n  '.join(errs))
+
+    r_stats = {
+        'imported': len(reading_qs),
+        'passages': len(raw['reading']),
+        'byGrade': {str(g): sum(1 for q in reading_qs if q['grade'] == g) for g in sorted(set(q['grade'] for q in reading_qs))},
+        'byType': {},
+        'bySourceType': {},
+        'titles': [b['passage']['title'] for b in raw['reading']],
+        'rejected': {},
+    }
+    for q in reading_qs:
+        r_stats['byType'][q['type']] = r_stats['byType'].get(q['type'], 0) + 1
+        r_stats['bySourceType'][q['sourceType']] = r_stats['bySourceType'].get(q['sourceType'], 0) + 1
+    w_stats = {
+        'imported': len(writing_qs),
+        'byGrade': {str(g): sum(1 for q in writing_qs if q['grade'] == g) for g in sorted(set(q['grade'] for q in writing_qs))},
+        'byType': {'writing': len(writing_qs)},
+        'titles': [q['title'] for q in writing_qs],
+        'rejected': {},
+    }
+    return reading_qs, r_stats, writing_qs, w_stats
+
+
 # ---------- 写回 packs.js ----------
 def js_item(q):
     return '    ' + json.dumps(q, ensure_ascii=False, separators=(',', ':'))
 
 
-def write_packs(math_qs, reading_qs):
+def write_packs(math_qs, reading_qs, zh_reading_qs, zh_writing_qs):
     src = open(PACKS, encoding='utf-8').read()
     if MARK_START in src:
         src = src.split(MARK_START)[0] + src.split(MARK_END, 1)[1]
@@ -356,7 +473,9 @@ def write_packs(math_qs, reading_qs):
         pass
     block = MARK_START
     block += '  math: [\n' + ',\n'.join(js_item(q) for q in math_qs) + '\n  ],\n'
-    block += '  english_reading: [\n' + ',\n'.join(js_item(q) for q in reading_qs) + '\n  ]\n'
+    block += '  english_reading: [\n' + ',\n'.join(js_item(q) for q in reading_qs) + '\n  ],\n'
+    block += '  chinese_reading: [\n' + ',\n'.join(js_item(q) for q in zh_reading_qs) + '\n  ],\n'
+    block += '  chinese_writing: [\n' + ',\n'.join(js_item(q) for q in zh_writing_qs) + '\n  ]\n'
     block += MARK_END
     # 插到对象闭合 `};` 之前，并给前一个 key 补逗号
     idx = body.rfind('\n};')
@@ -374,7 +493,8 @@ def main():
     existing = existing_prompts()
     math_qs, math_stats, math_review = build_math(existing)
     reading_qs, reading_stats, reading_review = build_english_reading(existing)
-    write_packs(math_qs, reading_qs)
+    zh_reading_qs, zh_reading_stats, zh_writing_qs, zh_writing_stats = build_zh(existing)
+    write_packs(math_qs, reading_qs, zh_reading_qs, zh_writing_qs)
 
     lock = {
         'generatedBy': 'scripts/ingest/build-open-bank.py',
@@ -385,6 +505,17 @@ def main():
                 'train.csv': {'sha256': sha256(os.path.join(SRC, 'quest', 'train.csv')), 'bytes': os.path.getsize(os.path.join(SRC, 'quest', 'train.csv'))},
                 'source_texts.csv': {'sha256': sha256(os.path.join(SRC, 'quest', 'source_texts.csv')), 'bytes': os.path.getsize(os.path.join(SRC, 'quest', 'source_texts.csv'))},
             }),
+            '原创语文题库（AI 辅助编写）': {
+                'name': '小豆芽原创语文题库（阅读理解现代文 + 习作）', 'url': '',
+                'license': '原创（项目自有，无第三方版权）', 'sourceType': 'original',
+                'file': 'scripts/ingest/open-bank-zh.json', 'sha256': sha256(ZH_SRC),
+                'note': '未找到许可明确且适配小学的语文阅读/习作外部开放题库，故此部分为本项目原创编写；来源字段如实标注“小豆芽原创”，不声称任何第三方许可。',
+            },
+            '公版古文（古诗文数据库核对）': {
+                'name': '公版小古文原文（韩非子/山海经/世说新语/列子/孟子）', 'url': 'https://github.com/ban-ge/chinese-poetry',
+                'license': '原文公版（作者逝世逾两千年）；注释、题目、答案与解析为原创',
+                'sourceType': 'public_domain', 'note': '原文用 ban-ge/chinese-poetry（MIT，数据文件仅作原文核对，不复制其译文/赏析）核对；各篇 sourceUrl 指向 ctext.org 对应篇目。',
+            },
         },
     }
     json.dump(lock, open(os.path.join(ROOT, 'scripts/ingest/open-bank.lock.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
@@ -405,35 +536,40 @@ def main():
         {'source': '英语听力候选：OER Commons Short Listening Activity For Young Learners', 'url': 'https://oercommons.org/courseware/lesson/90934',
          'license': 'CC BY（页面标注）', 'status': '待授权/待评估', 'reason': '同上：音频文件不可离线打包；题量过小。'},
         {'source': 'elllo.org 听力素材', 'url': 'https://www.elllo.org', 'license': '未在正文确认具体 CC 版本', 'status': '待授权', 'reason': '许可条款未核实，且音频无法离线接入。'},
-        {'source': '语文阅读理解开放许可源', 'url': '', 'license': '未找到许可明确且适配小学的源', 'status': '待授权', 'reason': 'CMRC2018 原文版权不明；未找到其他许可明确的小学语文阅读题库，留待后续。'},
+        {'source': '语文阅读/习作外部开放许可源', 'url': '', 'license': '未找到许可明确且适配小学的商用可用源', 'status': '未找到（已用原创+公版古文补足）',
+         'reason': 'CMRC2018 原文版权不明；北师大作文数据未获商业授权；未找到其他许可明确、适配小学的语文阅读或习作外部题库。本次以公版小古文原文 + 原创注释/题目/答案，以及原创现代文短文、原创习作题目/要求/评分标准/范文补齐，来源字段如实标注原创与公版，不冒充第三方数据集。'},
     ]
 
     report = {
         'generatedAt': '2027-01-01',
         'summary': {
-            'importedTotal': len(math_qs) + len(reading_qs),
+            'importedTotal': len(math_qs) + len(reading_qs) + len(zh_reading_qs) + len(zh_writing_qs),
             'mathWordProblems': len(math_qs),
             'englishReading': len(reading_qs),
-            'chineseReading': 0, 'chineseWriting': 0, 'englishListening': 0,
+            'chineseReading': len(zh_reading_qs), 'chineseWriting': len(zh_writing_qs), 'englishListening': 0,
             'pendingReviewOrAuthorization': len(pending),
-            'note': '增量追加到 XDY_EXTRA_PACKS（新 key math / english_reading），现有 chinese 150、english 150 及课本题库未改动。',
+            'note': '增量追加到 XDY_EXTRA_PACKS（新 key math / english_reading / chinese_reading / chinese_writing），现有 chinese 150、english 150 及课本题库未改动。语文阅读与习作为原创内容（含公版小古文原文），来源字段如实标注，非第三方数据集接入。',
         },
         'sources': lock['sources'],
         'math': math_stats,
         'englishReading': reading_stats,
+        'chineseReading': zh_reading_stats,
+        'chineseWriting': zh_writing_stats,
         'pendingSources': pending,
         'reviewQueueFile': 'scripts/ingest/open-bank-review.json',
     }
     json.dump(report, open(REPORT, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     review = {
-        'note': '自动校验未通过条目（不入正式题库，供人工复核）与待授权源清单；修正后可重新运行 build-open-bank.py。',
+        'note': '自动校验未通过条目（不入正式题库，供人工复核）与待授权源清单；修正后可重新运行 build-open-bank.py。语文原创题已通过字段/去重/答案校验，仍需教研人工复核。',
         'rejectedItems': math_review,
-        'rejectedCounts': {'math': math_stats['rejected'], 'englishReading': reading_stats['rejected']},
+        'rejectedCounts': {'math': math_stats['rejected'], 'englishReading': reading_stats['rejected'], 'chineseReading': {}, 'chineseWriting': {}},
         'pendingSources': pending,
     }
     json.dump(review, open(REVIEW, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print('math', len(math_qs), math_stats['byGrade'], math_stats['bySkill'])
     print('reading', len(reading_qs), reading_stats['titles'], reading_stats['passages'])
+    print('chineseReading', len(zh_reading_qs), zh_reading_stats['byGrade'], zh_reading_stats['byType'], zh_reading_stats['bySourceType'])
+    print('chineseWriting', len(zh_writing_qs), zh_writing_stats['byGrade'])
     print('report', REPORT)
 
 

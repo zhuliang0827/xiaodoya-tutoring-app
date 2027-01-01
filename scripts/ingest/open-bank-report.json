@@ -1,14 +1,14 @@
 {
   "generatedAt": "2027-01-01",
   "summary": {
-    "importedTotal": 72,
+    "importedTotal": 140,
     "mathWordProblems": 60,
     "englishReading": 12,
-    "chineseReading": 0,
-    "chineseWriting": 0,
+    "chineseReading": 56,
+    "chineseWriting": 12,
     "englishListening": 0,
     "pendingReviewOrAuthorization": 9,
-    "note": "增量追加到 XDY_EXTRA_PACKS（新 key math / english_reading），现有 chinese 150、english 150 及课本题库未改动。"
+    "note": "增量追加到 XDY_EXTRA_PACKS（新 key math / english_reading / chinese_reading / chinese_writing），现有 chinese 150、english 150 及课本题库未改动。语文阅读与习作为原创内容（含公版小古文原文），来源字段如实标注，非第三方数据集接入。"
   },
   "sources": {
     "GSM8K_zh": {
@@ -37,6 +37,22 @@
           "bytes": 2734841
         }
       }
+    },
+    "原创语文题库（AI 辅助编写）": {
+      "name": "小豆芽原创语文题库（阅读理解现代文 + 习作）",
+      "url": "",
+      "license": "原创（项目自有，无第三方版权）",
+      "sourceType": "original",
+      "file": "scripts/ingest/open-bank-zh.json",
+      "sha256": "c5098aebecaefa68cfaecd965fcc829e3766d34ac6964041c877d41f45f85edc",
+      "note": "未找到许可明确且适配小学的语文阅读/习作外部开放题库，故此部分为本项目原创编写；来源字段如实标注“小豆芽原创”，不声称任何第三方许可。"
+    },
+    "公版古文（古诗文数据库核对）": {
+      "name": "公版小古文原文（韩非子/山海经/世说新语/列子/孟子）",
+      "url": "https://github.com/ban-ge/chinese-poetry",
+      "license": "原文公版（作者逝世逾两千年）；注释、题目、答案与解析为原创",
+      "sourceType": "public_domain",
+      "note": "原文用 ban-ge/chinese-poetry（MIT，数据文件仅作原文核对，不复制其译文/赏析）核对；各篇 sourceUrl 指向 ctext.org 对应篇目。"
     }
   },
   "math": {
@@ -102,6 +118,73 @@
       "the-ugly-duckling"
     ]
   },
+  "chineseReading": {
+    "imported": 56,
+    "passages": 15,
+    "byGrade": {
+      "1": 6,
+      "2": 6,
+      "3": 8,
+      "4": 12,
+      "5": 12,
+      "6": 12
+    },
+    "byType": {
+      "choice": 30,
+      "open": 26
+    },
+    "bySourceType": {
+      "original": 28,
+      "public_domain": 28
+    },
+    "titles": [
+      "小雨点的旅行",
+      "小蚂蚁搬面包",
+      "春天的信",
+      "爷爷的菜园",
+      "校园里的银杏树",
+      "守株待兔",
+      "外婆的针线筐",
+      "精卫填海",
+      "王戎不取道旁李",
+      "父亲的旧自行车",
+      "自相矛盾",
+      "杨氏之子",
+      "老屋门前的老槐树",
+      "两小儿辩日",
+      "学弈"
+    ],
+    "rejected": {}
+  },
+  "chineseWriting": {
+    "imported": 12,
+    "byGrade": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "5": 2,
+      "6": 2
+    },
+    "byType": {
+      "writing": 12
+    },
+    "titles": [
+      "我的一家",
+      "我最喜欢的水果",
+      "快乐的课间",
+      "我想养的小动物",
+      "那次玩得真高兴",
+      "我的植物朋友",
+      "我的心爱之物",
+      "一次难忘的尝试",
+      "“漫画”老师",
+      "二十年后的家乡",
+      "让真情自然流露",
+      "有你，真好"
+    ],
+    "rejected": {}
+  },
   "pendingSources": [
     {
       "source": "CMRC2018",
@@ -160,11 +243,11 @@
       "reason": "许可条款未核实，且音频无法离线接入。"
     },
     {
-      "source": "语文阅读理解开放许可源",
+      "source": "语文阅读/习作外部开放许可源",
       "url": "",
-      "license": "未找到许可明确且适配小学的源",
-      "status": "待授权",
-      "reason": "CMRC2018 原文版权不明；未找到其他许可明确的小学语文阅读题库，留待后续。"
+      "license": "未找到许可明确且适配小学的商用可用源",
+      "status": "未找到（已用原创+公版古文补足）",
+      "reason": "CMRC2018 原文版权不明；北师大作文数据未获商业授权；未找到其他许可明确、适配小学的语文阅读或习作外部题库。本次以公版小古文原文 + 原创注释/题目/答案，以及原创现代文短文、原创习作题目/要求/评分标准/范文补齐，来源字段如实标注原创与公版，不冒充第三方数据集。"
     }
   ],
   "reviewQueueFile": "scripts/ingest/open-bank-review.json"

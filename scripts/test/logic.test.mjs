@@ -715,4 +715,127 @@ test('开放题库：按年级过滤，低年级不出应用题/阅读，高年�
   });
 });
 
+test('开放题库：语文阅读理解 56 题（15 篇短文，原创 8 篇 + 公版小古文 7 篇）来源如实标注', () => {
+  const list = ctx.XDY_EXTRA_PACKS.chinese_reading;
+  assert.equal(list.length, 56);
+  const ids = new Set(), prompts = new Set(), byGrade = {}, byType = {}, bySourceType = {}, passages = {};
+  const oldPrompts = new Set([...(ctx.XDY_EXTRA_PACKS.chinese || []), ...(ctx.XDY_EXTRA_PACKS.english || [])].map(q => q.prompt));
+  list.forEach(q => {
+    assert.ok(q.id && !ids.has(q.id), 'id 唯一：' + q.id);
+    ids.add(q.id);
+    assert.ok(q.grade >= 1 && q.grade <= 6, q.id + ' grade');
+    byGrade[q.grade] = (byGrade[q.grade] || 0) + 1;
+    byType[q.type] = (byType[q.type] || 0) + 1;
+    bySourceType[q.sourceType] = (bySourceType[q.sourceType] || 0) + 1;
+    assert.equal(q.skill, '阅读理解', q.id + ' skill');
+    assert.ok(q.prompt && q.explain && q.explain.length >= 6, q.id + ' 题干/解析');
+    assert.ok(q.passage && q.passage.length >= 60 && q.passageTitle && q.passageId, q.id + ' 短文');
+    assert.equal(prompts.has(q.prompt), false, q.id + ' 题干重复');
+    prompts.add(q.prompt);
+    assert.equal(oldPrompts.has(q.prompt), false, q.id + ' 与旧题包重复');
+    if (q.type === 'choice') {
+      const keys = q.choices.map(c => c.key);
+      assert.ok(keys.length >= 2 && new Set(keys).size === keys.length, q.id + ' 选项键');
+      assert.ok(keys.includes(q.answer), q.id + ' 答案在选项内');
+      assert.equal(XDY.isCorrect(q, q.answer), true, q.id + ' 标准答案判对');
+      const wrong = keys.find(k => k !== q.answer);
+      assert.equal(XDY.isCorrect(q, wrong), false, q.id + ' 错误答案判错');
+    } else {
+      assert.equal(q.type, 'open', q.id + ' 题型仅 choice/open');
+      assert.ok(q.ref && q.answer === q.ref && q.refReveal === true, q.id + ' 开放题参考答案');
+      assert.ok(!('accept' in q) && !('steps' in q), q.id + ' 开放题不带自动判分字段');
+    }
+    if (q.sourceType === 'original') {
+      assert.equal(q.source, '小豆芽原创', q.id + ' 原创来源');
+      assert.equal(q.sourceUrl, '', q.id + ' 原创无外链');
+      assert.equal(q.license, '原创（项目自有，无第三方版权）', q.id + ' 原创许可');
+    } else {
+      assert.equal(q.sourceType, 'public_domain', q.id + ' sourceType');
+      assert.ok(/^公版古文《.+》$/.test(q.source), q.id + ' 公版来源');
+      assert.ok(q.sourceUrl.indexOf('https://ctext.org/') === 0, q.id + ' 公版原文链接');
+      assert.ok(q.license.indexOf('原文公版') === 0, q.id + ' 公版许可');
+    }
+    const g = passages[q.passageId] || (passages[q.passageId] = { n: 0, passage: q.passage, title: q.passageTitle, grade: q.grade, types: {} });
+    assert.equal(g.passage, q.passage, q.id + ' 同篇短文正文一致');
+    assert.equal(g.title, q.passageTitle, q.id + ' 同篇标题一致');
+    assert.equal(g.grade, q.grade, q.id + ' 同篇年级一致');
+    g.n++; g.types[q.type] = 1;
+  });
+  assert.equal(Object.keys(passages).length, 15);
+  Object.keys(passages).forEach(pid => {
+    assert.ok(passages[pid].n >= 3, pid + ' 每篇至少 3 题');
+    assert.ok(passages[pid].types.choice && passages[pid].types.open, pid + ' 每篇兼有选择与开放题');
+  });
+  assert.deepEqual(byGrade, { 1: 6, 2: 6, 3: 8, 4: 12, 5: 12, 6: 12 });
+  assert.deepEqual(byType, { choice: 30, open: 26 });
+  assert.deepEqual(bySourceType, { original: 28, public_domain: 28 });
+  const mapped = XDY.extra.packQuestions('chinese_reading');
+  assert.equal(mapped.length, 56);
+  assert.ok(mapped.every(q => q.subject === 'chinese' && q.topicId.indexOf('extra:chinese_reading:') === 0));
+});
+
+test('开放题库：语文习作 12 题（每年级 2 题，题目/要求/评分标准/范文齐全，原创）', () => {
+  const list = ctx.XDY_EXTRA_PACKS.chinese_writing;
+  assert.equal(list.length, 12);
+  const ids = new Set(), byGrade = {};
+  const minSample = { 3: 250, 4: 350, 5: 400, 6: 450 };
+  const oldPrompts = new Set([...(ctx.XDY_EXTRA_PACKS.chinese || []), ...(ctx.XDY_EXTRA_PACKS.english || [])].map(q => q.prompt));
+  list.forEach(q => {
+    assert.ok(q.id && !ids.has(q.id), 'id 唯一：' + q.id);
+    ids.add(q.id);
+    byGrade[q.grade] = (byGrade[q.grade] || 0) + 1;
+    assert.equal(q.type, 'open', q.id + ' type');
+    assert.equal(q.kind, 'writing', q.id + ' kind');
+    assert.equal(q.skill, '习作', q.id + ' skill');
+    assert.ok(q.title && q.prompt && q.requirements && q.rubric && q.sample && q.explain, q.id + ' 字段完整');
+    assert.ok(q.requirements.indexOf('①') === 0 && q.requirements.indexOf('\n②') > 0, q.id + ' 习作要求分条');
+    assert.ok(q.rubric.indexOf('评分标准') === 0 && q.rubric.indexOf('★') > 0, q.id + ' 评分标准');
+    assert.equal(q.answer, q.sample, q.id + ' answer=范文');
+    assert.equal(q.ref, q.sample, q.id + ' ref=范文');
+    assert.equal(q.refReveal, true, q.id + ' 提交后可看范文');
+    assert.ok(!('accept' in q) && !('steps' in q), q.id + ' 习作不带自动判分字段');
+    if (minSample[q.grade]) assert.ok(q.sample.length >= minSample[q.grade], q.id + ' 范文长度 ' + q.sample.length);
+    assert.equal(q.source, '小豆芽原创', q.id + ' source');
+    assert.equal(q.sourceUrl, '', q.id + ' sourceUrl');
+    assert.equal(q.license, '原创（项目自有，无第三方版权）', q.id + ' license');
+    assert.equal(q.sourceType, 'original', q.id + ' sourceType');
+    assert.equal(oldPrompts.has(q.prompt), false, q.id + ' 与旧题包重复');
+  });
+  assert.deepEqual(byGrade, { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2 });
+  const mapped = XDY.extra.packQuestions('chinese_writing');
+  assert.equal(mapped.length, 12);
+  assert.ok(mapped.every(q => q.subject === 'chinese' && q.topicId.indexOf('extra:chinese_writing:') === 0));
+});
+
+test('开放题库：语文阅读理解/习作按年级过滤，一年级可抽到且不出高年级题', () => {
+  function seenFor(grade) {
+    const seen = {};
+    const child = { id: 'kidZH' + grade, grade: grade, semester: '上' };
+    for (let i = 0; i < 160; i++) {
+      XDY.extra.pickExtra(child, 24, 'zh' + grade + '-' + i, []).forEach(q => { seen[q.id] = q; });
+    }
+    return seen;
+  }
+  const g1 = seenFor(1);
+  const g1zh = Object.keys(g1).filter(id => id.indexOf('extra:cr') === 0 || id.indexOf('extra:cw') === 0);
+  assert.ok(g1zh.some(id => id.indexOf('extra:cr') === 0), '一年级应能抽到语文阅读理解');
+  assert.ok(g1zh.some(id => id.indexOf('extra:cw') === 0), '一年级应能抽到语文习作');
+  g1zh.forEach(id => assert.equal(g1[id].grade, 1, id + ' 一年级不应出高年级题'));
+  assert.ok(Object.keys(g1).every(id => !/^extra:c[wr]/.test(id) || g1[id].subject === 'chinese'));
+  const g6 = seenFor(6);
+  assert.ok(Object.keys(g6).some(id => id.indexOf('extra:cr') === 0 && g6[id].grade >= 4), '六年级应能抽到高年级阅读');
+  assert.ok(Object.keys(g6).some(id => id.indexOf('extra:cw') === 0 && g6[id].grade === 6), '六年级应能抽到六年级习作');
+  Object.keys(g6).forEach(id => {
+    if (id.indexOf('extra:cr') === 0 || id.indexOf('extra:cw') === 0) assert.ok(g6[id].subject === 'chinese' && g6[id].grade <= 6, id);
+  });
+});
+
+test('开放题：家长批阅队列保留 1000 字（容纳习作），超长截断', () => {
+  const long = '字'.repeat(1200);
+  const it = XDY.open.add('kid1', { qid: 'cw-test', topicId: 'extra:chinese_writing:习作', prompt: '习作', text: long, ref: '范文' });
+  assert.equal(it.text.length, 1000);
+  assert.equal(it.text, '字'.repeat(1000));
+  XDY.open.grade('kid1', it.id, true, '');
+});
+
 console.log(passed + ' tests passed');

@@ -289,7 +289,8 @@
   /* 开放题：提交给家长批阅，不计分不入错题本 */
   function renderOpen(session, q) {
     var checked = session.state === 'checked';
-    var h = "<textarea class='input open-ans' id='open-ans' rows='4' placeholder='写下你的思路或答案，提交后家长会批阅' " + (checked ? 'disabled' : '') + '>' + XDY.esc(session.openText || '') + '</textarea>';
+    var writing = q.kind === 'writing';
+    var h = "<textarea class='input open-ans' id='open-ans' rows='" + (writing ? '10' : '4') + "' placeholder='" + (writing ? '写下你的作文，提交后家长会批阅' : '写下你的思路或答案，提交后家长会批阅') + "' " + (checked ? 'disabled' : '') + '>' + XDY.esc(session.openText || '') + '</textarea>';
     if (!checked) h += "<button class='cta' id='confirm-open' style='margin-top:4px'><span class='t-display'>提交给家长</span></button>";
     return h;
   }
@@ -323,8 +324,13 @@
   function renderFeedback(session, q) {
     if (session.state !== 'checked') return '';
     if (session.correct === null) {
-      return "<section class='feedback pend col' aria-live='polite'><div class='row' style='gap:8px'><span class='fb-title'>已提交给家长批阅</span></div>" +
-        "<div class='t-muted'>家长在「家长中心」里可以查看并批阅。</div></section>";
+      var oh = "<section class='feedback pend col' aria-live='polite'><div class='row' style='gap:8px'><span class='fb-title'>已提交给家长批阅</span></div>" +
+        "<div class='t-muted'>家长在「家长中心」里可以查看并批阅。</div>";
+      if (q.refReveal && q.ref) {
+        oh += "<div class='fb-ref'><div class='fb-ref-title'>" + (q.kind === 'writing' ? '范文参考' : '参考答案') + '</div>' + XDY.esc(q.ref) + '</div>';
+      }
+      if (q.explain || q.explanation) oh += "<div class='t-body fb-explain'>" + XDY.esc(q.explain || q.explanation) + '</div>';
+      return oh + '</section>';
     }
     var ok = session.correct;
     var h = "<section class='feedback " + (ok ? 'ok' : 'bad') + " col' aria-live='polite'>" +
@@ -370,12 +376,14 @@
     h += "<section class='card q-card col'>" +
       "<div class='row between' style='gap:6px'><span class='row' style='gap:6px'>" +
       "<span class='badge'>" + XDY.labels.difficultyOf(q.difficulty) + '</span>' +
-      "<span class='badge'>" + (TYPE_LABEL[q.type] || '题目') + '</span>' +
+      "<span class='badge'>" + (q.kind === 'writing' ? '习作' : (TYPE_LABEL[q.type] || '题目')) + '</span>' +
       (q.pool === 'out' ? "<span class='badge soon'>课外</span>" : '') +
       '</span>' +
       "<button class='badge' data-report='1'>报错</button></div>" +
       (q.passage ? "<div class='q-passage-wrap'>" + (q.passageTitle ? "<div class='q-passage-title'>" + XDY.esc(q.passageTitle) + '</div>' : '') + "<div class='q-passage'>" + XDY.esc(q.passage) + '</div></div>' : '') +
       "<div class='q-prompt'>" + XDY.esc(q.prompt) + '</div>' +
+      (q.requirements ? "<div class='q-req-box'><div class='q-req-title'>习作要求</div>" + XDY.esc(q.requirements) + '</div>' : '') +
+      (q.rubric ? "<div class='q-rubric'>" + XDY.esc(q.rubric) + '</div>' : '') +
       (q.figure ? "<div class='q-figure'>" + q.figure + '</div>' : '') +
       renderHint(session, q) +
       body +
