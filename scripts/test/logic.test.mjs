@@ -460,7 +460,7 @@ test('静态拓展题包：新题按年级过滤（只出当前年级及以下�
   function packQs(grade) {
     const child = { id: 'kidG' + grade, grade: grade, semester: '上' };
     const seen = {};
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 800; i++) {
       XDY.extra.pickExtra(child, 24, 'g' + grade + '-' + i, []).forEach(q => {
         if (q.id.indexOf('extra:cn') === 0 || q.id.indexOf('extra:en') === 0) seen[q.id] = q;
       });
@@ -633,6 +633,86 @@ test('自动快照：保存后可列出并恢复覆盖', () => {
   assert.equal(XDY.snapshots.restore('kid_snap', ts), false, '不存在的快照返回 false');
   // 清理测试残留
   XDY.store.remove('snaps:kid_snap');
+});
+
+
+test('开放题库：数学应用题 60 题（GSM8K_zh，MIT）字段完整、许可标注、答案可判', () => {
+  const packs = ctx.XDY_EXTRA_PACKS;
+  assert.equal(packs.math.length, 60);
+  const ids = new Set(), prompts = new Set(), byGrade = {};
+  const existingPrompts = new Set([...(packs.chinese || []), ...(packs.english || [])].map(q => q.prompt));
+  packs.math.forEach(q => {
+    assert.ok(q.id && !ids.has(q.id), 'id 唯一：' + q.id);
+    ids.add(q.id);
+    assert.equal(q.subject, 'math');
+    assert.ok(q.grade >= 2 && q.grade <= 6, q.id + ' grade');
+    byGrade[q.grade] = (byGrade[q.grade] || 0) + 1;
+    assert.ok(q.skill && q.prompt && /^\d+$/.test(q.answer) && q.explain, q.id + ' 字段完整');
+    assert.equal(q.type, 'numeric', q.id + ' type');
+    assert.equal(q.source, 'GSM8K_zh', q.id + ' source');
+    assert.ok(/^https?:\/\//.test(q.sourceUrl), q.id + ' sourceUrl');
+    assert.equal(q.license, 'MIT', q.id + ' license');
+    assert.equal(prompts.has(q.prompt), false, q.id + ' 题干重复');
+    prompts.add(q.prompt);
+    assert.equal(existingPrompts.has(q.prompt), false, q.id + ' 与旧题包重复');
+    assert.equal(XDY.isCorrect(q, q.answer), true, q.id + ' 标准答案应判对');
+    assert.equal(XDY.isCorrect(q, String(Number(q.answer) + 1)), false, q.id + ' 错误答案应判错');
+  });
+  [2, 3, 4, 5, 6].forEach(g => assert.equal(byGrade[g], 12, '数学应用题 grade ' + g));
+});
+
+test('开放题库：英语阅读理解 12 题（Quest，CC BY 4.0）含短文关联多题与参考答案', () => {
+  const list = ctx.XDY_EXTRA_PACKS.english_reading;
+  assert.equal(list.length, 12);
+  const ids = new Set(), groups = {};
+  list.forEach(q => {
+    assert.ok(q.id && !ids.has(q.id), 'id 唯一：' + q.id);
+    ids.add(q.id);
+    assert.equal(q.subject, 'english');
+    assert.equal(q.grade, 6);
+    assert.ok(q.passage && q.passage.length > 100 && q.passageTitle, q.id + ' 短文');
+    assert.equal(q.type, 'open', q.id + ' 开放题');
+    assert.ok(q.prompt && q.ref && q.answer === q.ref, q.id + ' 题干与参考答案');
+    assert.ok(q.explain, q.id + ' 解析');
+    assert.equal(q.source, 'Quest');
+    assert.equal(q.license, 'CC BY 4.0');
+    assert.ok(/^https?:\/\//.test(q.sourceUrl));
+    const key = q.originalTitle + '#' + q.section;
+    groups[key] = (groups[key] || 0) + 1;
+  });
+  assert.ok(Object.values(groups).some(n => n >= 2), '同一篇短文应关联多题');
+  assert.ok(Object.keys(groups).length >= 4, '至少 4 篇短文');
+  // 题包映射：subject 归一到 english，topicId 带题包 key
+  const mapped = XDY.extra.packQuestions('english_reading');
+  assert.equal(mapped.length, 12);
+  assert.ok(mapped.every(q => q.subject === 'english' && q.topicId.indexOf('extra:english_reading:') === 0));
+  const mm = XDY.extra.packQuestions('math');
+  assert.ok(mm.every(q => q.subject === 'math' && q.topicId.indexOf('extra:math:') === 0));
+});
+
+test('开放题库：按年级过滤，低年级不出应用题/阅读，高年级可抽到', () => {
+  function seenFor(grade) {
+    const seen = {};
+    const child = { id: 'kidOB' + grade, grade: grade, semester: '上' };
+    for (let i = 0; i < 120; i++) {
+      XDY.extra.pickExtra(child, 24, 'ob' + grade + '-' + i, []).forEach(q => { seen[q.id] = q; });
+    }
+    return seen;
+  }
+  const g1 = seenFor(1);
+  assert.equal(Object.keys(g1).some(id => id.indexOf('extra:mw') === 0), false, '一年级不应有数学应用题（题包从二年级起）');
+  assert.equal(Object.keys(g1).some(id => id.indexOf('extra:read') === 0), false, '一年级不应有英语阅读理解');
+  const g6 = seenFor(6);
+  assert.ok(Object.keys(g6).some(id => id.indexOf('extra:mw') === 0), '六年级应能抽到数学应用题');
+  assert.ok(Object.keys(g6).some(id => id.indexOf('extra:read') === 0), '六年级应能抽到英语阅读理解');
+  Object.keys(g6).forEach(id => {
+    const q = g6[id];
+    if (id.indexOf('extra:mw') === 0 || id.indexOf('extra:read') === 0) assert.ok(q.grade <= 6, id);
+  });
+  const g3 = seenFor(3);
+  Object.keys(g3).forEach(id => {
+    if (id.indexOf('extra:mw') === 0) assert.ok(g3[id].grade <= 3, id + ' 不应超年级');
+  });
 });
 
 console.log(passed + ' tests passed');

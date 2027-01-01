@@ -184,14 +184,17 @@
     return q;
   }
 
-  /* ---------- 静态拓展题包（语文 / 英语） ---------- */
+  /* ---------- 静态拓展题包（语文 / 英语 / 数学应用题 / 英语阅读理解） ---------- */
+  var PACK_SUBJECT = { english_reading: 'english' };
+  var PACK_IDS = ['chinese', 'english', 'math', 'english_reading'];
   function packQuestions(subject) {
     var packs = window.XDY_EXTRA_PACKS || {};
     var list = packs[subject] || [];
+    var subj = PACK_SUBJECT[subject] || subject;
     return list.map(function (q) {
       var out = Object.assign({}, q);
       out.id = q.id.indexOf('extra:') === 0 ? q.id : 'extra:' + q.id;
-      out.subject = subject;
+      out.subject = subj;
       out.pool = 'extra';
       out.topicId = 'extra:' + subject + ':' + q.skill;
       return out;
@@ -267,10 +270,10 @@
       q.topicId = 'extra:' + sk;
       out.push(q);
     }
-    // 静态拓展题（语文/英语）
+    // 静态拓展题（语文/英语/数学应用题/英语阅读理解）
     var packs = [];
-    ['chinese', 'english'].forEach(function (sid) {
-      if (sid === 'english' && child.grade < 3) return;
+    PACK_IDS.forEach(function (sid) {
+      if ((sid === 'english' || sid === 'english_reading') && child.grade < 3) return;
       packQuestions(sid).forEach(function (q) {
         if (ex[q.id]) return;
         if (q.grade && q.grade > child.grade) return; // 只出到当前年级及以下

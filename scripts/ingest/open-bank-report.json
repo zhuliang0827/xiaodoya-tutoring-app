@@ -1,0 +1,171 @@
+{
+  "generatedAt": "2027-01-01",
+  "summary": {
+    "importedTotal": 72,
+    "mathWordProblems": 60,
+    "englishReading": 12,
+    "chineseReading": 0,
+    "chineseWriting": 0,
+    "englishListening": 0,
+    "pendingReviewOrAuthorization": 9,
+    "note": "增量追加到 XDY_EXTRA_PACKS（新 key math / english_reading），现有 chinese 150、english 150 及课本题库未改动。"
+  },
+  "sources": {
+    "GSM8K_zh": {
+      "name": "GSM8K_zh",
+      "url": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/licenses/MIT",
+      "note": "OpenAI GSM8K（MIT）经 GPT-3.5-Turbo 少样本翻译的中文数学应用题",
+      "file": "data-src/open-bank/gsm8k_zh/GSM8K_zh.json",
+      "sha256": "b145a64d64c5a8a593232ed62d709dab637a827215f0febc17b448bbbfe890e1"
+    },
+    "Quest": {
+      "name": "Quest",
+      "url": "https://www.kaggle.com/datasets/julesking/the-quest-dataset",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "The Learning Agency Lab (Quest dataset © 2024)",
+      "note": "童话阅读理解问答，源自 FairytaleQA；英文原文，答案取自数据标注",
+      "files": {
+        "train.csv": {
+          "sha256": "8577fe5aec02339d5892ecdf316e5beea5c108d0ca8b239e2a275c2ae08a8f82",
+          "bytes": 1133968
+        },
+        "source_texts.csv": {
+          "sha256": "8867a745bc45923f06acb064149374f0191f8582d127744ad6275bed92b17e5a",
+          "bytes": 2734841
+        }
+      }
+    }
+  },
+  "math": {
+    "total_train": 7473,
+    "with_answer": 7471,
+    "rejected": {
+      "题干含英文人名/字母": 2226,
+      "题干长度不在 12–100 字": 776,
+      "题干条件不足（数值少于 2 个，疑似缺上下文）": 572,
+      "含非公制单位": 500,
+      "解析步骤数不在 2–6": 155,
+      "翻译异常或不适宜小学": 56,
+      "解析含 <<>> 计算标注": 20,
+      "答案数值过大（超过 100 万）": 7,
+      "答案末尾无法解析": 60,
+      "answer_zh 末尾数值与 answer_only 不一致": 11,
+      "答案非整数": 2
+    },
+    "candidates": 3086,
+    "imported": 60,
+    "byGrade": {
+      "2": 12,
+      "3": 12,
+      "4": 12,
+      "5": 12,
+      "6": 12
+    },
+    "bySkill": {
+      "应用题·加减": 13,
+      "应用题·乘法": 16,
+      "应用题·除法": 6,
+      "应用题·混合运算": 13,
+      "应用题·小数": 3,
+      "应用题·分数与百分数": 9
+    }
+  },
+  "englishReading": {
+    "total_qa": 6989,
+    "total_titles": 201,
+    "total_sections": 3451,
+    "rejected": {
+      "题干或答案过长": 2087,
+      "summary 题（需整体概括，超出小学英语阅读难度）": 622,
+      "implicit 推断题": 1350,
+      "对应小节缺失或过长": 1366,
+      "题干/答案含不适宜小学词汇": 96,
+      "答案跨多个小节": 1
+    },
+    "candidates_grouped": 715,
+    "imported": 12,
+    "byGrade": {
+      "6": 12
+    },
+    "byType": {
+      "open": 12
+    },
+    "passages": 11,
+    "titles": [
+      "cinderella-or-the-little-glass-slipper",
+      "momotaro-story-of-son-of-peach",
+      "the-tale-of-peter-rabbit",
+      "the-teapot",
+      "the-ugly-duckling"
+    ]
+  },
+  "pendingSources": [
+    {
+      "source": "CMRC2018",
+      "url": "https://github.com/ymcui/cmrc2018",
+      "license": "CC BY-SA 4.0（仓库 LICENCE，仅覆盖标注/数据集汇编）",
+      "status": "待授权/不适合",
+      "reason": "原文多为游戏攻略、新闻、百科等网络文本，原文版权不明；抽取式短答案，非主观简答；题材不适合小学。未导入。"
+    },
+    {
+      "source": "CMATH",
+      "url": "https://github.com/XiaoMi/cmath",
+      "license": "仅代码仓库 MIT；题目来源不明确",
+      "status": "仅内部评估",
+      "reason": "按任务书要求仅内部评估，不入正式题库。"
+    },
+    {
+      "source": "MathWizards/MathWizard-mathword-problem-dataset-with-grade-section",
+      "url": "https://huggingface.co/datasets/MathWizards/MathWizard-mathword-problem-dataset-with-grade-section",
+      "license": "CC BY 4.0",
+      "status": "未导入",
+      "reason": "数据仅含生成的英文题干 prompt，无答案与解析字段；无法在不编造答案的前提下入库。"
+    },
+    {
+      "source": "北师大作文数据",
+      "url": "",
+      "license": "仅限教学科研",
+      "status": "待授权",
+      "reason": "未取得商业授权，禁止导入。"
+    },
+    {
+      "source": "Quest / FairytaleQA 原始童话文本",
+      "url": "https://www.kaggle.com/datasets/julesking/the-quest-dataset",
+      "license": "CC BY 4.0（数据集卡声明，© 2024 The Learning Agency Lab）",
+      "status": "已导入小批量",
+      "reason": "仅选 6 篇短文 12 题（童话公版故事改编），按要求署名；全文朗读/音频不在本次范围。"
+    },
+    {
+      "source": "英语听力候选：OER Commons ELPA21 K-2 / 4-5 Recordings",
+      "url": "https://oercommons.org/courseware/lesson/76003",
+      "license": "CC BY（页面标注）",
+      "status": "待授权/待评估",
+      "reason": "音频托管在第三方网盘，未随包取得可再分发音频文件；且热更新仅分发文本文件，无法离线携带音频，未导入。"
+    },
+    {
+      "source": "英语听力候选：OER Commons Short Listening Activity For Young Learners",
+      "url": "https://oercommons.org/courseware/lesson/90934",
+      "license": "CC BY（页面标注）",
+      "status": "待授权/待评估",
+      "reason": "同上：音频文件不可离线打包；题量过小。"
+    },
+    {
+      "source": "elllo.org 听力素材",
+      "url": "https://www.elllo.org",
+      "license": "未在正文确认具体 CC 版本",
+      "status": "待授权",
+      "reason": "许可条款未核实，且音频无法离线接入。"
+    },
+    {
+      "source": "语文阅读理解开放许可源",
+      "url": "",
+      "license": "未找到许可明确且适配小学的源",
+      "status": "待授权",
+      "reason": "CMRC2018 原文版权不明；未找到其他许可明确的小学语文阅读题库，留待后续。"
+    }
+  ],
+  "reviewQueueFile": "scripts/ingest/open-bank-review.json"
+}

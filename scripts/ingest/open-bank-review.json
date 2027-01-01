@@ -1,0 +1,423 @@
+{
+  "note": "自动校验未通过条目（不入正式题库，供人工复核）与待授权源清单；修正后可重新运行 build-open-bank.py。",
+  "rejectedItems": [
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Natalia在四月份向她的48个朋友出售了夹子，然后在五月份卖出了四月份的一半。Natalia在四月和五月总共卖了多少个夹子？",
+      "answer_only": "72",
+      "answer_zh_tail": "Natalia在五月份卖出了48/2 = 24个夹子。\nNatalia在四月和五月总共卖出了48+24 = 72个夹子。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Mark有一个种满花朵的花园。他在花园里种了三种不同颜色的植物。其中有十朵是黄色的，紫色的比黄色的多80%。绿色的花的数量只有黄色和紫色花的25%。Mark的花园里有多少朵花？",
+      "answer_only": "35",
+      "answer_zh_tail": " = 28朵花。\n这意味着在Mark的花园里有25/100 * 28 = 7朵绿色花。\n所以Mark的花园里总共有28 + 7 = 35朵植物。\n答案是：35。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "肯为了寄给在寄宿学校的弟弟一个关怀包。肯把一个盒子放在秤上，然后往盒子里倒入足够的软糖豆，使重量达到2磅。然后，他加入足够的布朗尼蛋糕使重量翻了三倍。接下来，他再加入了2磅的软糖豆。最后，他再加入足够的软糖蠕虫使重量再次翻了一倍。这个礼物盒",
+      "answer_only": "16",
+      "answer_zh_tail": "3=6磅。\n接下来，他再加入了2磅的软糖豆，使重量达到6+2=8磅。\n最后，他再加入足够的软糖蠕虫使重量再次翻了一倍，最终重量为8*2=16磅。\n答案是：16。",
+      "reason": "题干长度不在 12–100 字",
+      "detail": "130",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Alexis正在申请一份新工作，并购买了一套新的商务服装去参加面试。她去了一家百货商店，预算为200美元，在一件衬衫上花了30美元，西裤46美元，西服外套38美元，袜子11美元，腰带18美元。她还买了一双鞋，但丢失了收据。她的预算剩下16美",
+      "answer_only": "41",
+      "answer_zh_tail": "她的预算剩下16美元，所以S + 143 = 200 - 16 = 184。\n因此，Alexis支付了S = 184 - 143 = 41美元。\n答案是：41。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Tina每小时赚18.00美元。如果她每班工作超过8小时，她就有资格获得加班费，加班费是按小时工资的一半计算。如果她每天工作10小时，连续工作5天，她能赚多少钱？",
+      "answer_only": "990",
+      "answer_zh_tail": "0.00美元。\n5天的基本工资是720.00美元，她可以赚取270.00美元的加班费，所以她可以赚取720 + 270 = 990.00美元。\n答案是：990。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "一个深海怪物每一百年从水中升起，吞噬一艘船来满足它的饥饿。在三百年间，它吞噬了847人。随着时间的推移，船变得更大，所以每艘新船上的人数是上一艘船的两倍。在前一百年的船上有多少人被怪物吞噬了？",
+      "answer_only": "121",
+      "answer_zh_tail": "人。\n所有船上的人数是S + 2S + 4S = 7S = 847人。\n因此，怪物在前一百年吞噬的船上有S = 847 / 7 = 121人。\n答案是：121。",
+      "reason": "题干条件不足（数值少于 2 个，疑似缺上下文）",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Tobias正在买一双价值95美元的新鞋。他过去三个月一直在存钱。他每个月得到5美元的零用钱。他还割草和铲雪。他割一块草收费15美元，铲雪收费7美元。买完鞋后，他手里还剩15美元。如果他割了4块草，他铲了多少条车道？",
+      "answer_only": "5",
+      "answer_zh_tail": "草挣了60美元，因为4 x 15 = 60\n他铲雪挣了35美元，因为110 - 60 - 15 = 35\n他铲了5条车道，因为35 / 7 = 5\n#### 5",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Jasper将在晚宴上提供开胃菜。他购买了2磅切达奶酪，价格为10美元，一磅奶油奶酪的价格是切达奶酪价格的一半，以及一包冷切肉，价格是切达奶酪价格的两倍。他在这些食材上花了多少钱？",
+      "answer_only": "35",
+      "answer_zh_tail": "。\n一包冷切肉的价格是10美元的两倍，即10 * 2 = 20美元。\nJasper在食材上花了10美元 + 5美元 + 20美元 = 35美元。\n答案是：35。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "詹姆斯创建了一个媒体帝国。他花了2000美元制作一部电影。每张DVD的制作成本是6美元。他以这个价格的2.5倍出售。他每天以每周5天的速度销售500部电影。在20周内，他赚了多少利润？",
+      "answer_only": "448000",
+      "answer_zh_tail": "美元。他在20周内赚取了22500*20=450000美元。然后在制作电影的成本之后，他的利润是450000-2000=448000美元。答案是：448000。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "在一辆卡车上，有26个粉色安全帽，15个绿色安全帽和24个黄色安全帽。如果卡尔拿走了4个粉色安全帽，约翰拿走了6个粉色安全帽和两倍于他拿走的粉色安全帽数量的绿色安全帽，那么请计算卡车上剩下的安全帽的总数。",
+      "answer_only": "43",
+      "answer_zh_tail": "剩下的是3个绿色安全帽 + 16个粉色安全帽 = 19个安全帽\n总共，19个绿色和粉色安全帽 + 24个黄色安全帽 = 43个安全帽剩下在卡车上\n#### 43",
+      "reason": "题干长度不在 12–100 字",
+      "detail": "102",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Roque步行上班需要两个小时，骑自行车上班需要一个小时。Roque每周步行往返上班三次，骑自行车往返上班两次。Roque每周总共花多少小时步行和骑自行车往返上班？",
+      "answer_only": "16",
+      "answer_zh_tail": "行车上班需要1*2 = 2小时。\nRoque每周骑自行车往返上班需要2*2 = 4小时。\n总共，Roque每周往返上班需要12+4 = 16小时。\n答案是：16",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "蒂姆每个工作日骑自行车往返上班。他的工作地点离家20英里。他还骑自行车进行了一次周末骑行，骑了200英里。如果他以每小时25英里的速度骑自行车，他一周骑车花了多少时间？",
+      "answer_only": "16",
+      "answer_zh_tail": "40英里\n所以他每天上下班骑行40*5=200英里\n这意味着他一周总共骑行了200+200=400英里\n所以他一周总共骑行了400/25=16小时\n答案是：16",
+      "reason": "含非公制单位",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Samantha的姓比Bobbie的姓少3个字母。如果Bobbie的姓减去两个字母，她的姓将是Jamie的姓的两倍长。Jamie的全名是Jamie Grey。Samantha的姓有多少个字母？",
+      "answer_only": "7",
+      "answer_zh_tail": "e的姓是4*2 +2 = 10个字母长。\nSamantha的姓比Bobbie的姓少3个字母，所以Samantha的姓有10 - 3 = 7个字母。\n答案是：7。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "玛丽在周六购物。她只在一个特定的商店购物，她被允许有100美元的信用额度，必须在下次购物之前全额支付。那周她花光了全部信用额度，并在周二支付了15美元，在周四支付了23美元。玛丽在下次购物之前需要支付多少信用额度？",
+      "answer_only": "62",
+      "answer_zh_tail": "到目前为止，玛丽已经支付了15美元 + 23美元 = 38美元的信用额度。\n所以她还需要支付100美元 - 38美元 = 62美元\n答案是：62。",
+      "reason": "题干长度不在 12–100 字",
+      "detail": "107",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Ralph要练习打网球，使用一个发射网球的网球机。他一开始装入了175个网球。在前100个网球中，他成功击中了其中的2/5。在接下来的75个网球中，他成功击中了其中的1/3。在所有的网球中，Ralph没有击中多少个？",
+      "answer_only": "110",
+      "answer_zh_tail": "击中了其中的1/3，没有击中的就是2/3 x 75 = 50个网球。\n综合起来，Ralph没有击中的网球数量是60 + 50 = 110个网球。\n答案是：110",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "布伦南正在研究他的学校项目，并不得不从互联网上下载文件到他的电脑上用作参考。在下载了800个文件之后，他删除了其中70%的文件，因为它们没有帮助。他又下载了400个文件，但又意识到其中3/5是无关的。在删除他在第二轮下载的无关文件后，他剩下",
+      "answer_only": "400",
+      "answer_zh_tail": "了它们。\n他在第二轮下载的有价值文件总数是400-240 = 160个\n为了撰写他的研究，布伦南有160+240 = 400个有用文件可供参考。\n答案是：400",
+      "reason": "题干长度不在 12–100 字",
+      "detail": "129",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "斯奈德夫人过去的月收入是多少？",
+      "answer_only": "1000",
+      "answer_zh_tail": "600)/4\n将等式两边乘以20得到8p = 5p+3000\n两边减去5p得到：3p = 3000美元\n两边除以3得到 p = 1000美元\n#### 1000",
+      "reason": "解析步骤数不在 2–6",
+      "detail": "8",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "一辆汽车正在穿过一个有许多转弯的隧道。过了一会儿，汽车必须穿过一个需要总共4个右转的环。在第1个转弯后，它行驶了5米。在第2个转弯后，它行驶了8米。在第3个转弯后，它行驶了更远，然后在第4个转弯时立即驶出了隧道。如果汽车在环形道路上总共行驶",
+      "answer_only": "10",
+      "answer_zh_tail": "2个转弯后行驶了8米 + 第4个转弯后行驶了0米 = 13米环形道路。\n因此，它在第3个转弯后必须行驶23总米 - 13计算出的米 = 10米。\n#### 10",
+      "reason": "题干长度不在 12–100 字",
+      "detail": "143",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "山姆先生在他的两个儿子肯和托尼之间分享了一定金额的钱。如果肯得到了1750美元，而托尼得到的是肯的两倍，那么分享的金额是多少？",
+      "answer_only": "5250",
+      "answer_zh_tail": "托尼得到了两倍的1750美元，即2*1750 = 3500美元\n分享的总金额是1750美元+3500美元 = 5250美元\n答案是：5250。",
+      "reason": "题干条件不足（数值少于 2 个，疑似缺上下文）",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "桑切斯先生发现他五年级学生中有40%的学生最终成绩低于B。如果他有60名五年级学生，有多少学生的最终成绩是B及以上？",
+      "answer_only": "36",
+      "answer_zh_tail": "低于B，那么100% - 40% = 60%的桑切斯先生的学生成绩是B及以上。\n因此，60 x 60/100 = 36名学生的最终成绩是B及以上。\n答案是：36",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Lisa、Jack和Tommy一整周洗车赚了60美元。然而，60美元中有一半是Lisa赚的。Tommy赚了Lisa赚的一半。Lisa比Tommy多赚了多少钱？",
+      "answer_only": "15",
+      "answer_zh_tail": "60美元的1/2 = 30美元。\nTommy赚了30美元的1/2 = 15美元。\nLisa比Tommy多赚了30美元 - 15美元 = 15美元。\n答案是：15",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Artemis正在为一个派对泡茶。她知道她妈妈喝一杯8盎司的茶，需要一盎司的茶叶。她将使用相同的比例为派对泡茶。派对有12个人在那里，每个人都想要一杯6盎司的茶。她需要多少盎司的茶叶？",
+      "answer_only": "9",
+      "answer_zh_tail": "她需要72盎司的水，因为12 x 6 = 72\n她需要9盎司的茶叶，因为72 / 8 = 9\n答案是：9",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "一场地震导致四栋建筑倒塌。专家预测，每次接下来的地震导致倒塌的建筑数量是前一次的两倍，因为每次地震都会使地基变得不稳定。经过另外三次地震后，倒塌的建筑总数是多少，包括第一次地震的建筑？",
+      "answer_only": "60",
+      "answer_zh_tail": "塌。\n第三次地震导致16栋建筑倒塌。\n第四次地震导致32栋建筑倒塌。\n包括第一次地震，地震导致4 + 8 + 16 + 32 = 60栋建筑倒塌。\n答案是：60",
+      "reason": "题干条件不足（数值少于 2 个，疑似缺上下文）",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Ava的生日派对。她的父母为13美元买了一个独角兽彩纸人，并用她所有最喜欢的零食填充了它。他们以每袋9美元的价格购买了4袋Reese's，每袋5美元的价格购买了3袋Snickers，以及每袋7美元的价格购买了5袋Skittles。独角兽彩纸",
+      "answer_only": "99",
+      "answer_zh_tail": "les花费了7美元 x 5 = 35美元。\n因此，独角兽彩纸人和零食总共花费了13美元 + 36美元 + 15美元 + 35美元 = 99美元。\n答案是：99。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Carolyn每天练习钢琴20分钟，小提琴的练习时间是钢琴的三倍。如果她每周练习六天，一个有四周的月份她练习了多少分钟？",
+      "answer_only": "1920",
+      "answer_zh_tail": "周练习的总时间：80分钟/天 * 6天/周 = 480分钟/周\n然后找出她每月练习的总时间：480分钟/周 * 4周/月 = 1920分钟/月\n答案是：1920",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Sam记住的π的位数是多少？",
+      "answer_only": "10",
+      "answer_zh_tail": "卡洛斯记住了4位π的数字。\n萨姆记住了4+6=10位π的数字。\n答案是：10。",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "在一次到海滨的学校旅行中，艾伦和他的朋友们收集了贝壳。艾伦收集的贝壳数量是本的四倍。本开始得晚，只收集了劳瑞的三分之一。如果劳瑞收集了36个贝壳，那么艾伦收集了多少个？",
+      "answer_only": "48",
+      "answer_zh_tail": "本收集了36/3=12个贝壳\n艾伦收集了12*4=48个贝壳\n#### 48",
+      "reason": "题干条件不足（数值少于 2 个，疑似缺上下文）",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "Gerald每个月在棒球用品上花费100美元。他的赛季为4个月。他想利用他不打棒球的月份通过耙、铲和修剪草坪来存钱。他每项工作收费10美元。他需要平均每个月做多少项工作来存钱买他的用品？",
+      "answer_only": "5",
+      "answer_zh_tail": "时间来赚这笔钱，因为12 - 4 = 8\n他需要每个月赚50美元，因为400 / 8 = 50\n他需要每个月做5项任务，因为50 / 10 = 5\n#### 5",
+      "reason": "题干含英文人名/字母",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "安正在裁剪布料做窗帘。她为客厅裁剪了一个4英尺乘以6英尺的矩形，为卧室裁剪了一个2英尺乘以4英尺的矩形。如果布料卷是16英尺乘以12英尺，剩下多少平方英尺的布料？",
+      "answer_only": "160",
+      "answer_zh_tail": "算安用于卧室窗帘的布料面积：2英尺 * 4英尺 = 8平方英尺\n最后，从总面积中减去两套窗帘的面积：192 - 24 - 8 = 160平方英尺\n答案是：160",
+      "reason": "含非公制单位",
+      "detail": "",
+      "status": "rejected"
+    },
+    {
+      "source": "GSM8K_zh",
+      "sourceUrl": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "question": "阿内尔有十盒铅笔，每盒里的铅笔数量相同。他留了十支铅笔，然后将剩下的铅笔平均分给了他的五个朋友。如果他的朋友们每人得到了八支铅笔，每盒里有多少支铅笔？",
+      "answer_only": "5",
+      "answer_zh_tail": "阿内尔和他的朋友们一共分了5 x 8 = 40支铅笔。\n所以，他一共有10 + 40 = 50支铅笔。\n因此，每盒里有50/10 = 5支铅笔。\n答案是：5",
+      "reason": "题干条件不足（数值少于 2 个，疑似缺上下文）",
+      "detail": "",
+      "status": "rejected"
+    }
+  ],
+  "rejectedCounts": {
+    "math": {
+      "题干含英文人名/字母": 2226,
+      "题干长度不在 12–100 字": 776,
+      "题干条件不足（数值少于 2 个，疑似缺上下文）": 572,
+      "含非公制单位": 500,
+      "解析步骤数不在 2–6": 155,
+      "翻译异常或不适宜小学": 56,
+      "解析含 <<>> 计算标注": 20,
+      "答案数值过大（超过 100 万）": 7,
+      "答案末尾无法解析": 60,
+      "answer_zh 末尾数值与 answer_only 不一致": 11,
+      "答案非整数": 2
+    },
+    "englishReading": {
+      "题干或答案过长": 2087,
+      "summary 题（需整体概括，超出小学英语阅读难度）": 622,
+      "implicit 推断题": 1350,
+      "对应小节缺失或过长": 1366,
+      "题干/答案含不适宜小学词汇": 96,
+      "答案跨多个小节": 1
+    }
+  },
+  "pendingSources": [
+    {
+      "source": "CMRC2018",
+      "url": "https://github.com/ymcui/cmrc2018",
+      "license": "CC BY-SA 4.0（仓库 LICENCE，仅覆盖标注/数据集汇编）",
+      "status": "待授权/不适合",
+      "reason": "原文多为游戏攻略、新闻、百科等网络文本，原文版权不明；抽取式短答案，非主观简答；题材不适合小学。未导入。"
+    },
+    {
+      "source": "CMATH",
+      "url": "https://github.com/XiaoMi/cmath",
+      "license": "仅代码仓库 MIT；题目来源不明确",
+      "status": "仅内部评估",
+      "reason": "按任务书要求仅内部评估，不入正式题库。"
+    },
+    {
+      "source": "MathWizards/MathWizard-mathword-problem-dataset-with-grade-section",
+      "url": "https://huggingface.co/datasets/MathWizards/MathWizard-mathword-problem-dataset-with-grade-section",
+      "license": "CC BY 4.0",
+      "status": "未导入",
+      "reason": "数据仅含生成的英文题干 prompt，无答案与解析字段；无法在不编造答案的前提下入库。"
+    },
+    {
+      "source": "北师大作文数据",
+      "url": "",
+      "license": "仅限教学科研",
+      "status": "待授权",
+      "reason": "未取得商业授权，禁止导入。"
+    },
+    {
+      "source": "Quest / FairytaleQA 原始童话文本",
+      "url": "https://www.kaggle.com/datasets/julesking/the-quest-dataset",
+      "license": "CC BY 4.0（数据集卡声明，© 2024 The Learning Agency Lab）",
+      "status": "已导入小批量",
+      "reason": "仅选 6 篇短文 12 题（童话公版故事改编），按要求署名；全文朗读/音频不在本次范围。"
+    },
+    {
+      "source": "英语听力候选：OER Commons ELPA21 K-2 / 4-5 Recordings",
+      "url": "https://oercommons.org/courseware/lesson/76003",
+      "license": "CC BY（页面标注）",
+      "status": "待授权/待评估",
+      "reason": "音频托管在第三方网盘，未随包取得可再分发音频文件；且热更新仅分发文本文件，无法离线携带音频，未导入。"
+    },
+    {
+      "source": "英语听力候选：OER Commons Short Listening Activity For Young Learners",
+      "url": "https://oercommons.org/courseware/lesson/90934",
+      "license": "CC BY（页面标注）",
+      "status": "待授权/待评估",
+      "reason": "同上：音频文件不可离线打包；题量过小。"
+    },
+    {
+      "source": "elllo.org 听力素材",
+      "url": "https://www.elllo.org",
+      "license": "未在正文确认具体 CC 版本",
+      "status": "待授权",
+      "reason": "许可条款未核实，且音频无法离线接入。"
+    },
+    {
+      "source": "语文阅读理解开放许可源",
+      "url": "",
+      "license": "未找到许可明确且适配小学的源",
+      "status": "待授权",
+      "reason": "CMRC2018 原文版权不明；未找到其他许可明确的小学语文阅读题库，留待后续。"
+    }
+  ]
+}

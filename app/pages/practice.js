@@ -374,6 +374,7 @@
       (q.pool === 'out' ? "<span class='badge soon'>课外</span>" : '') +
       '</span>' +
       "<button class='badge' data-report='1'>报错</button></div>" +
+      (q.passage ? "<div class='q-passage-wrap'>" + (q.passageTitle ? "<div class='q-passage-title'>" + XDY.esc(q.passageTitle) + '</div>' : '') + "<div class='q-passage'>" + XDY.esc(q.passage) + '</div></div>' : '') +
       "<div class='q-prompt'>" + XDY.esc(q.prompt) + '</div>' +
       (q.figure ? "<div class='q-figure'>" + q.figure + '</div>' : '') +
       renderHint(session, q) +

@@ -1,0 +1,32 @@
+{
+  "generatedBy": "scripts/ingest/build-open-bank.py",
+  "sources": {
+    "GSM8K_zh": {
+      "name": "GSM8K_zh",
+      "url": "https://huggingface.co/datasets/meta-math/GSM8K_zh",
+      "license": "MIT",
+      "licenseUrl": "https://opensource.org/licenses/MIT",
+      "note": "OpenAI GSM8K（MIT）经 GPT-3.5-Turbo 少样本翻译的中文数学应用题",
+      "file": "data-src/open-bank/gsm8k_zh/GSM8K_zh.json",
+      "sha256": "b145a64d64c5a8a593232ed62d709dab637a827215f0febc17b448bbbfe890e1"
+    },
+    "Quest": {
+      "name": "Quest",
+      "url": "https://www.kaggle.com/datasets/julesking/the-quest-dataset",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "The Learning Agency Lab (Quest dataset © 2024)",
+      "note": "童话阅读理解问答，源自 FairytaleQA；英文原文，答案取自数据标注",
+      "files": {
+        "train.csv": {
+          "sha256": "8577fe5aec02339d5892ecdf316e5beea5c108d0ca8b239e2a275c2ae08a8f82",
+          "bytes": 1133968
+        },
+        "source_texts.csv": {
+          "sha256": "8867a745bc45923f06acb064149374f0191f8582d127744ad6275bed92b17e5a",
+          "bytes": 2734841
+        }
+      }
+    }
+  }
+}
